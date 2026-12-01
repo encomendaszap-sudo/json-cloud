@@ -5,8 +5,8 @@ export async function api(path,method='GET',body){
  if(body!==undefined)headers['Content-Type']='application/json';
  if(csrf&&method!=='GET')headers['X-CSRF-Token']=csrf;
  const res=await fetch('/admin/api'+path,{method,headers,credentials:'same-origin',cache:'no-store',...(body!==undefined?{body:JSON.stringify(body)}:{})});
- const data=await res.json();
- if(!res.ok){const e=new Error(data.error??'INTERNAL_ERROR');e.status=res.status;throw e;}
+ let data;try{data=await res.json();}catch{data={error:res.status===503?'WRITER_PENDING':'SERVER_RESPONSE_INVALID'};}
+ if(!res.ok||data.error){const e=new Error(data.error??'INTERNAL_ERROR');e.status=res.status;throw e;}
  return data;
 }
 

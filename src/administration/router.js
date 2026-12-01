@@ -14,7 +14,7 @@ export function createAdminRouter(auth,registry,service,monitor){
   if(!await auth.needsSetup())return res.status(409).json({error:'ADMIN_ALREADY_EXISTS'});
   if(req.body?.password!==req.body?.confirmation)return res.status(400).json({error:'PASSWORD_MISMATCH'});
   try{await auth.setup(req.body?.password);}catch(e){if(e.message==='SETUP_DENIED')return res.status(403).json({error:'SETUP_DENIED'});throw e;}
-  await audit('initial_setup');res.status(201).json({success:true});
+  await audit('initial_setup');const s=await auth.login(req.body.password,req.ip,'owner');if(!s)return res.status(201).json({success:true});res.cookie(cookie,s.token,{secure:true,httpOnly:true,sameSite:'strict',path:'/',maxAge:28800000});res.status(201).json({success:true,csrf:s.csrf});
  });
  r.post('/login',async(req,res)=>{
   if(!req.is('application/json'))return res.status(415).json({error:'JSON_REQUIRED'});
