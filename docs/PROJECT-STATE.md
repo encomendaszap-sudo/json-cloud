@@ -14,3 +14,5 @@ Auditoria 12.3: lock exclusivo em DATA_DIR para entrada CLI, provisionamento e b
 Auditoria 12.4: política Origin WS explícita, drenagem de tarefas WS inclusive sessões desconectadas, limite de saída inclui próxima mensagem. Testes e comportamento do proxy Hostinger não confirmados. Próximo: SDK, reconexão e fila offline.
 
 12.5: SDK outbox opcional persistente, adaptador localStorage, FIFO, retry periódico com requestId e confirmação explícita, bloqueio por conflito. Sem coordenação multiaba ou adaptador Node persistente pronto; testes escritos não executados. Próximo: backup, desempenho e validação integrada.
+
+12.6: limites de fila de mutações e verificação adicional de manifesto de backup, compatível com arquivos antigos. Sem benchmark ou testes confirmados; limite de recibos permanece para evitar duplicação. Próximo: validação integrada e revisão Hostinger.
