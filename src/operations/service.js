@@ -1,10 +1,11 @@
 import {parsePath} from '../permissions/policy.js';
 export class OperationService {
  constructor(storage,registry){this.storage=storage;this.registry=registry;}
- async execute({appId,token,action,path,data,expectedRevision,requestId}){
-  if(!['get','set','patch','push','remove'].includes(action))throw new Error('INVALID_ACTION');
+ async execute({appId,token,action,path,data,expectedRevision,requestId,since}){
+  if(!['get','sync','set','patch','push','remove'].includes(action))throw new Error('INVALID_ACTION');
   const [file,...keys]=parsePath(path);
-  if(!await this.registry.authenticate(appId,token,action==='get'?'read':'write',path))throw new Error('ACCESS_DENIED');
+  if(!await this.registry.authenticate(appId,token,['get','sync'].includes(action)?'read':'write',path))throw new Error('ACCESS_DENIED');
+  if(action==='sync')return this.storage.sync(appId,file,keys,since);
   if(action==='get')return this.storage.get(appId,file,keys);
   if(typeof requestId!=='string'||! /^[A-Za-z0-9_-]{1,128}$/.test(requestId))throw new Error('REQUEST_ID_REQUIRED');
   return this.storage.mutate(appId,file,keys,action,data,{requestId,expectedRevision,credentialId:token.split('.')[0]});
