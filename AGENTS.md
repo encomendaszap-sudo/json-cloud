@@ -1,0 +1,4 @@
+# Instruções obrigatórias para agentes
+Leia docs/AI-GUIDE.md, docs/PROJECT-STATE.md e docs/ARCHITECTURE.md antes de alterar código. Consulte o manifesto do módulo e contratos relevantes. Código e testes são a fonte de verdade; documentação divergente deve ser corrigida, nunca presumida correta.
+Preserve isolamento por aplicação, autorização por caminho, armazenamento externo privado e escritor único. HTTP e WebSocket compartilham operações; não duplique regras. Não exponha segredos nem dados. Não faça migrações destrutivas sem aprovação.
+Faça mudanças pequenas, teste com npm test, registre resultados reais e limitações. Atualize manifesto, estado, contratos e decisões quando aplicável. Nunca marque teste não executado como aprovado. Não publique na Hostinger sem autorização e validação. Use Node 22, ESM e Express; evite dependências desnecessárias.
