@@ -1,0 +1,23 @@
+{
+  "id": "permissions",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/permissions/policy.js"
+  ],
+  "exports": [
+    "parsePath",
+    "normalizeScopes",
+    "allowsPath"
+  ],
+  "dependencies": [],
+  "invariants": [
+    "segment-boundary prefix matching",
+    "deny ancestor access"
+  ],
+  "tests": [
+    "test/operations.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/operations.md"
+  ]
+}
