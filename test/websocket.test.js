@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {once} from 'node:events';
+import {WebSocket} from 'ws';
+import {createCloudServer} from '../server.js';
+test('HTTP writes notify authorized websocket subscription', {timeout:10000},async t=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'json-cloud-'));
+ const {app,server,sockets}=await createCloudServer({dataDir:dir});
+ const registry=app.locals.services.registry;
+ const a=await registry.create('A');
+ const {token}=await registry.issue(a.id,{permissions:['read','write'],scopes:['items']});
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const port=server.address().port,ws=new WebSocket('ws://127.0.0.1:'+port+'/ws');
+ t.after(async()=>{ws.terminate();await new Promise(r=>sockets.close(r));await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});});
+ await once(ws,'open');
+ const next=async()=>JSON.parse((await once(ws,'message'))[0].toString());
+ const call=async m=>{const p=next();ws.send(JSON.stringify(m));return p;};
+ assert.equal((await call({action:'auth',requestId:'a',appId:a.id,token})).success,true);
+ assert.equal((await call({action:'subscribe',requestId:'s',path:'items'})).success,true);
+ const change=next();
+ const response=await fetch('http://127.0.0.1:'+port+'/api/'+a.id+'/items/x',{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Idempotency-Key':'r1'},body:'1'});
+ assert.equal(response.status,200);
+ assert.deepEqual((await change).value,{x:1});
+});
