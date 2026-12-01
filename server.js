@@ -1,4 +1,6 @@
 import express from 'express';
+import {AdminAuth} from './src/administration/auth.js';
+import {createAdminRouter} from './src/administration/router.js';
 import {createServer} from 'node:http';
 import {attachWebSocket} from './src/websocket/server.js';
 import {JsonStorage} from './src/storage/json-storage.js';
@@ -24,7 +26,9 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const storage=new JsonStorage(dir);
   const registry=new ApplicationRegistry(storage);
   const service=new OperationService(storage,registry);
-  app.locals.services={storage,registry,service};
+  const adminAuth=new AdminAuth(storage);
+  app.locals.services={storage,registry,service,adminAuth};
+  app.use('/admin/api',createAdminRouter(adminAuth,registry));
   app.use('/api',createDataRouter(service));
   app.use((err,_req,res,_next)=>res.status(err.status===413?413:err.status===400?400:500).json({error:err.status===413?'BODY_TOO_LARGE':err.status===400?'INVALID_JSON':'INTERNAL_ERROR'}));
   app.use((_req,res)=>res.status(404).json({error:'NOT_FOUND'}));
