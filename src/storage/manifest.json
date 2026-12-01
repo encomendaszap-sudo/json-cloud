@@ -1,0 +1,29 @@
+{
+  "id": "storage",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/storage/json-storage.js"
+  ],
+  "exports": [
+    "JsonStorage"
+  ],
+  "dependencies": [
+    "node:fs/promises",
+    "node:crypto",
+    "node:path"
+  ],
+  "invariants": [
+    "single writer process",
+    "per-file mutation queue",
+    "atomic rename",
+    "application directory isolation"
+  ],
+  "tests": [
+    "test/json-storage.test.js"
+  ],
+  "contracts": [],
+  "limitations": [
+    "durable revisions and idempotency pending",
+    "tests not executed"
+  ]
+}
