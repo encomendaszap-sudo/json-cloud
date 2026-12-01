@@ -46,6 +46,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const security=(_req,res,next)=>{res.set({'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});next();};
   app.get('/admin',security,(_req,res)=>res.sendFile(path.join(ui,'index.html')));
   app.use('/admin/assets',security,express.static(ui,{index:false,cacheControl:false}));
+  app.get('/sdk/files.js',cors(parseOrigins(process.env.CORS_ORIGINS)),(_req,res)=>res.type('application/javascript').sendFile(path.join(root,'src','files','sdk.js')));
   app.use('/files',cors(parseOrigins(process.env.CORS_ORIGINS)),createFileRouter(storage,registry));
   app.use('/api/auth',cors(parseOrigins(process.env.CORS_ORIGINS)),createAuthRouter(registry.appAuth));
   app.use('/api',cors(parseOrigins(process.env.CORS_ORIGINS)),createDataRouter(service));
