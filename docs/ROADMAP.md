@@ -1,0 +1,11 @@
+# Roadmap
+- [x] Bootstrap Express enviado
+- [x] Storage inicial e teste escritos
+- [ ] Executar testes e corrigir limitações de storage
+- [ ] Cadastro isolado e credenciais
+- [ ] Contrato de operações, revisões e idempotência durável
+- [ ] HTTP autenticado
+- [ ] WebSocket autenticado e sincronização
+- [ ] Console administrativo responsivo
+- [ ] SDK, auditoria e backups
+- [ ] Testes integrados e validação Hostinger
