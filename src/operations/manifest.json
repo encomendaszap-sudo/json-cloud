@@ -15,7 +15,7 @@
   "invariants": [
     "authorize every operation",
     "no transport dependency",
-    "durable mutations not yet available"
+    "durable request ID required for mutations"
   ],
   "tests": [
     "test/operations.test.js"
