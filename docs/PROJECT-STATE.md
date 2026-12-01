@@ -12,3 +12,5 @@ Auditoria inicial: CI Node 22 configurada em push/PR/manual; corrigido carregame
 Auditoria 12.3: lock exclusivo em DATA_DIR para entrada CLI, provisionamento e backup offline. Lock residual após crash exige inspeção manual; não remover enquanto escritor ativo. CORS HTTP por origens explícitas; sem credenciais cookie cross-origin. WS origin policy e drenagem completa de operações pendentes antes de liberar lock ainda precisam revisão. Testes não confirmados.
 
 Auditoria 12.4: política Origin WS explícita, drenagem de tarefas WS inclusive sessões desconectadas, limite de saída inclui próxima mensagem. Testes e comportamento do proxy Hostinger não confirmados. Próximo: SDK, reconexão e fila offline.
+
+12.5: SDK outbox opcional persistente, adaptador localStorage, FIFO, retry periódico com requestId e confirmação explícita, bloqueio por conflito. Sem coordenação multiaba ou adaptador Node persistente pronto; testes escritos não executados. Próximo: backup, desempenho e validação integrada.
