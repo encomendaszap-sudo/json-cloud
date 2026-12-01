@@ -1,0 +1,57 @@
+import {mkdir,readdir,lstat,readFile,writeFile,realpath,rename,rm,mkdtemp} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const validApp=s=>s==='_system'||/^app_[0-9a-f-]{36}$/.test(s);
+const validFile=s=>/^[A-Za-z0-9_-]{1,128}(?:\.state)?\.json$/.test(s);
+const limit=100*1024*1024;
+async function absent(p){try{await lstat(p);}catch(e){if(e.code==='ENOENT')return;throw e;}throw Error('DESTINATION_EXISTS');}
+export async function createBackup(root,appId=null){
+ if(!path.isAbsolute(root)||await realpath(root)!==root)throw Error('UNSAFE_DIRECTORY');
+ if(appId!==null&&(!validApp(appId)||appId==='_system'))throw Error('INVALID_APPLICATION');
+ const base=path.join(root,'applications');
+ if(await realpath(base)!==base)throw Error('UNSAFE_DIRECTORY');
+ const entries=[];let bytes=0;
+ const apps=appId?[appId]:await readdir(base);
+ for(const id of apps){
+  if(!validApp(id))throw Error('INVALID_APPLICATION');
+  const dir=path.join(base,id);
+  if(await realpath(dir)!==dir||!(await lstat(dir)).isDirectory())throw Error('UNSAFE_DIRECTORY');
+  for(const name of await readdir(dir)){
+   if(!validFile(name))throw Error('UNEXPECTED_FILE');
+   const file=path.join(dir,name),st=await lstat(file);
+   if(!st.isFile()||st.size>10*1024*1024)throw Error('UNSAFE_FILE');
+   bytes+=st.size;if(bytes>limit||entries.length>=10000)throw Error('BACKUP_LIMIT');
+   const data=await readFile(file);JSON.parse(data.toString('utf8'));
+   entries.push({appId:id,name,sha256:hash(data),data:data.toString('base64')});
+  }
+ }
+ return {version:1,createdAt:new Date().toISOString(),scope:appId??'full',entries};
+}
+export function verifyBackup(backup){
+ if(backup?.version!==1||!(backup.scope==='full'||(validApp(backup.scope)&&backup.scope!=='_system'))||!Array.isArray(backup.entries)||backup.entries.length>10000)throw Error('INVALID_BACKUP');
+ const seen=new Set();let bytes=0;
+ for(const e of backup.entries){
+  if(!validApp(e.appId)||!validFile(e.name)||(backup.scope!=='full'&&e.appId!==backup.scope)||typeof e.data!=='string'||e.data.length>14*1024*1024)throw Error('INVALID_BACKUP');
+  const key=e.appId+'/'+e.name;if(seen.has(key))throw Error('INVALID_BACKUP');seen.add(key);
+  const b=Buffer.from(e.data,'base64');bytes+=b.length;
+  if(bytes>limit||b.length>10*1024*1024||hash(b)!==e.sha256||b.toString('base64')!==e.data)throw Error('INVALID_BACKUP');
+  JSON.parse(b.toString('utf8'));
+ }
+ return {files:seen.size,bytes};
+}
+export async function restoreToNewRoot(backup,destination){
+ verifyBackup(backup);
+ if(backup.scope!=='full')throw Error('FULL_BACKUP_REQUIRED');
+ if(!path.isAbsolute(destination)||path.resolve(destination)!==destination)throw Error('UNSAFE_DIRECTORY');
+ const parent=path.dirname(destination);if(await realpath(parent)!==parent)throw Error('UNSAFE_DIRECTORY');
+ await absent(destination);
+ const staging=await mkdtemp(path.join(parent,'.json-cloud-restore-'));
+ try{
+  await mkdir(path.join(staging,'applications'),{mode:0o700});
+  for(const e of backup.entries){const dir=path.join(staging,'applications',e.appId);await mkdir(dir,{recursive:true,mode:0o700});await writeFile(path.join(dir,e.name),Buffer.from(e.data,'base64'),{flag:'wx',mode:0o600});}
+  // Reserve the destination exclusively; never replace an existing data directory.
+  await mkdir(destination,{mode:0o700});
+  await rename(path.join(staging,'applications'),path.join(destination,'applications'));
+ }finally{await rm(staging,{recursive:true,force:true});}
+}
