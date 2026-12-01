@@ -1,7 +1,8 @@
 import express from 'express';
+import {errorResponse} from '../operations/errors.js';
 const cookie='__Host-jsoncloud-admin';
 function token(req){return (req.get('Cookie')??'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookie+'='))?.slice(cookie.length+1);}
-export function createAdminRouter(auth,registry){
+export function createAdminRouter(auth,registry,service){
  const r=express.Router();
  r.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  r.post('/login',async(req,res)=>{
@@ -24,6 +25,13 @@ export function createAdminRouter(auth,registry){
  r.get('/applications/:id/credentials',async(req,res)=>res.json(await registry.listCredentials(req.params.id)));
  r.post('/applications/:id/credentials',async(req,res)=>res.status(201).json(await registry.issue(req.params.id,req.body??{})));
  r.delete('/applications/:id/credentials/:credential',async(req,res)=>{await registry.revoke(req.params.id,req.params.credential);res.json({success:true});});
- r.use((e,_req,res,_next)=>{const known=['INVALID_NAME','INVALID_PERMISSIONS','INVALID_EXPIRATION','INVALID_SCOPES','INVALID_PATH','UNKNOWN_APPLICATION','UNKNOWN_CREDENTIAL'];res.status(e.message==='RATE_LIMIT'?429:known.includes(e.message)?400:500).json({error:e.message==='RATE_LIMIT'||known.includes(e.message)?e.message:'INTERNAL_ERROR'});});
+ r.get('/applications/:id/files',async(req,res)=>res.json(await service.listAdminFiles(req.params.id)));
+ r.get('/applications/:id/data',async(req,res)=>res.json(await service.executeAdmin({appId:req.params.id,action:'get',path:req.query.path})));
+ r.post('/applications/:id/data',async(req,res)=>{
+  const {action,path,data,expectedRevision,requestId}=req.body??{};
+  if(!['set','remove'].includes(action))return res.status(400).json({error:'INVALID_ACTION'});
+  res.json(await service.executeAdmin({appId:req.params.id,action,path,data,expectedRevision,requestId}));
+ });
+ r.use((e,_req,res,_next)=>{const known=['INVALID_NAME','INVALID_PERMISSIONS','INVALID_EXPIRATION','INVALID_SCOPES','INVALID_PATH','UNKNOWN_APPLICATION','UNKNOWN_CREDENTIAL'];const mapped=errorResponse(e);res.status(e.message==='RATE_LIMIT'?429:known.includes(e.message)?400:mapped.status).json({error:e.message==='RATE_LIMIT'||known.includes(e.message)?e.message:mapped.error});});
  return r;
 }
