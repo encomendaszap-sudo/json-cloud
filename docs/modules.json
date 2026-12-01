@@ -40,7 +40,8 @@
     },
     {
       "id": "synchronization",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/storage/manifest.json"
     },
     {
       "id": "administration",
