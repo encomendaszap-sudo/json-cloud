@@ -15,13 +15,15 @@ function validate(v, depth=0){
   if(!object(v) || ![Object.prototype,null].includes(Object.getPrototypeOf(v))) throw new Error('INVALID_JSON');
   for(const [k,x] of Object.entries(v)){segment(k);validate(x,depth+1);}
 }
+const queues = new Map();
 export class JsonStorage {
-  #queues = new Map();
+  #queues = queues;
   constructor(root){if(!path.isAbsolute(root))throw new Error('ABSOLUTE_PATH_REQUIRED');this.root=path.resolve(root);}
   async #directory(appId){
     segment(appId);
     await mkdir(this.root,{recursive:true,mode:0o700});
     const root=await realpath(this.root);
+    if(root!==this.root)throw new Error('UNSAFE_DIRECTORY');
     const dir=path.join(root,'applications',appId);
     await mkdir(dir,{recursive:true,mode:0o700});
     if(await realpath(dir)!==dir)throw new Error('UNSAFE_DIRECTORY');
@@ -59,7 +61,7 @@ export class JsonStorage {
     const loaded=await this.#load(await this.#file(appId,file));
     const state=appId==='_system'?{value:loaded.value,revision:0}:loaded.exists?loaded.value:{value:{},revision:0};
     const meta=appId==='_system'?{}:{revision:state.revision};
-    if(!loaded.exists)return {exists:false,...meta};
+    if(!loaded.exists||state.present===false)return {exists:false,...meta};
     let value=state.value;
     for(const k of keys){if(!object(value)||!Object.hasOwn(value,k))return {exists:false,...meta};value=value[k];}
     return {exists:true,value,...meta};
@@ -75,7 +77,7 @@ export class JsonStorage {
     const covered=since<=revision&&(since===revision||(history.length>0&&since>=history[0].revision-1));
     const overlaps=p=>keys.every((k,i)=>i>=p.length||p[i]===k);
     if(covered&&!history.some(e=>e.revision>since&&overlaps(e.keys)))return {mode:'unchanged',revision};
-    let value=state.value,exists=loaded.exists;
+    let value=state.value,exists=loaded.exists&&state.present!==false;
     for(const k of keys){if(!object(value)||!Object.hasOwn(value,k)){exists=false;break;}value=value[k];}
     return {mode:'snapshot',revision,exists,...(exists?{value}:{})};
   }
@@ -102,9 +104,10 @@ export class JsonStorage {
       }
       if(expectedRevision!==undefined&&(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision!==state.revision))throw new Error('REVISION_CONFLICT');
       let root=state.value;
+      let present=loaded.exists&&state.present!==false;
       const finish=async(changed,id)=>{
         const result={changed,...(id?{id}:{}),...(durable?{revision:state.revision+(changed?1:0)}:{})};
-        if(durable){state.value=root;state.revision=result.revision;if(changed){state.history=[...(state.history??[]),{revision:state.revision,keys:[...keys]}].slice(-256);}if(receiptKey)state.receipts[receiptKey]={fingerprint,result};if(changed||receiptKey)await this.#save(target,state);}
+        if(durable){state.value=root;state.present=present;state.revision=result.revision;if(changed){state.history=[...(state.history??[]),{revision:state.revision,keys:[...keys]}].slice(-256);}if(receiptKey)state.receipts[receiptKey]={fingerprint,result};if(changed||receiptKey)await this.#save(target,state);}
         else if(changed)await this.#save(target,root);
         return result;
       };
@@ -120,7 +123,7 @@ export class JsonStorage {
       }
       let id;
       if(action==='remove'){
-        if(!loaded.exists)return finish(false);
+        if(!present)return finish(false);
         if(parent)delete parent[key];else root={};
       }else{
         let next=value;
@@ -133,6 +136,7 @@ export class JsonStorage {
           id=randomUUID();next={...node,[id]:value};
         }
         if(parent)parent[key]=next;else root=next;
+        present=true;
       }
       return finish(true,id);
     });
