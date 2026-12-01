@@ -39,6 +39,10 @@ export function createAdminRouter(auth,registry,service,monitor){
  r.post('/logout',async(req,res)=>{auth.logout(token(req));await audit('logout');res.clearCookie(cookie,{secure:true,httpOnly:true,sameSite:'strict',path:'/'}).json({success:true});});
  r.get('/applications',async(req,res)=>res.json((await registry.list()).filter(a=>req.adminSession.role==='owner'||req.adminSession.appIds.includes(a.id))));
  r.post('/applications',owner,async(req,res)=>{const a=await registry.create(req.body?.name);await audit('application_create',a.id);res.status(201).json(a);});
+ r.get('/applications/:id/users',owner,async(req,res)=>res.json(Object.values(await registry.appAuth.users(req.params.id)).map(({salt,digest,...u})=>u)));
+ r.post('/applications/:id/users',owner,async(req,res)=>res.status(201).json(await registry.appAuth.create(req.params.id,req.body??{},{role:'admin'})));
+ r.patch('/applications/:id/users/:user',owner,async(req,res)=>res.json(await registry.appAuth.update(req.params.id,req.params.user,req.body??{},{role:'admin'})));
+ r.post('/applications/:id/shares',owner,async(req,res)=>res.json(await registry.appAuth.share(req.params.id,{role:'admin'},req.body??{})));
  r.post('/applications/:id/initial-admin',owner,async(req,res)=>res.status(201).json(await registry.appAuth.create(req.params.id,{...req.body,role:'admin'},'bootstrap')));
  r.get('/applications/:id/credentials',async(req,res)=>res.json(await registry.listCredentials(req.params.id)));
  r.post('/applications/:id/credentials',async(req,res)=>{const k=await registry.issue(req.params.id,req.body??{});await audit('credential_issue',req.params.id);res.status(201).json(k);});

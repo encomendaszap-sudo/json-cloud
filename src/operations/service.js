@@ -14,7 +14,9 @@ export class OperationService {
   const {appId,token,action,path}=input;
   parsePath(path);
   if(!await this.registry.authenticate(appId,token,['get','sync'].includes(action)?'read':'write',path))throw new Error('ACCESS_DENIED');
-  return this.#execute(input,token.split('.')[0]);
+  const user=token.startsWith('usr_')?await this.registry.appAuth.session(appId,token):null;
+  if(token.startsWith('usr_')&&!user)throw Error('ACCESS_DENIED');
+  return this.#execute(input,user?.id??token.split('.')[0]);
  }
  async #execute({appId,action,path,data,expectedRevision,requestId,since},credentialId){
   if(!['get','sync','set','patch','push','remove'].includes(action))throw new Error('INVALID_ACTION');
