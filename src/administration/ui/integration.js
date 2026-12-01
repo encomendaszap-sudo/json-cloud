@@ -7,6 +7,7 @@ export function integrationGuide(app,base,key){
  'INTEGRATION_TOKEN='+(key??'[gere uma credencial no painel; o valor original não pode ser recuperado]'),
  'Guarde a chave de integração somente no backend, em variável de ambiente. Nunca publique em código, logs, frontend ou Git. No navegador use sessão individual do usuário.',
  'HTTP: Authorization: Bearer TOKEN. JSON: Content-Type: application/json. CORS e WS exigem origem autorizada pelo servidor (CORS_ORIGINS e WS_ORIGINS); não presuma que qualquer domínio esteja liberado.',
+ 'SDK unificado: import {createClient} from "'+base+'/sdk/client.js"; const client=createClient({baseUrl:'+JSON.stringify(base)+',appId:'+JSON.stringify(app.id)+'}); await client.login(login,password); client.files oferece o SDK de arquivos. client.get/sync/set/patch/push/remove, me/users/createUser/updateUser/share/logout e connect({onEvent}) estão disponíveis. Escritas exigem options.requestId estável. Reconexão e fila offline são responsabilidade da aplicação.',
  '## Autenticação individual',
  'POST /api/auth/'+app.id+'/login — {login,password}; retorna {token,user}. Sessão de 8 horas em memória; novo login após expiração/reinício.',
  'GET /api/auth/'+app.id+'/me — usuário atual. POST /api/auth/'+app.id+'/logout — encerra sessão.',
