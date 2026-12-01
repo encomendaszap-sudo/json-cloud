@@ -1,4 +1,8 @@
 import express from 'express';
+import {JsonStorage} from './src/storage/json-storage.js';
+import {ApplicationRegistry} from './src/applications/registry.js';
+import {OperationService} from './src/operations/service.js';
+import {createDataRouter} from './src/http/router.js';
 import { mkdir, access } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,9 +16,15 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   await access(dir, 6);
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({limit:'1mb'}));
+  app.use(express.json({limit:'1mb',strict:false}));
   app.get('/health', (_req,res)=>res.json({status:'ok',service:'json-cloud'}));
   app.get('/', (_req,res)=>res.json({name:'JSON Cloud',version:'0.1.0'}));
+  const storage=new JsonStorage(dir);
+  const registry=new ApplicationRegistry(storage);
+  const service=new OperationService(storage,registry);
+  app.locals.services={storage,registry,service};
+  app.use('/api',createDataRouter(service));
+  app.use((err,_req,res,_next)=>res.status(err.status===413?413:err.status===400?400:500).json({error:err.status===413?'BODY_TOO_LARGE':err.status===400?'INVALID_JSON':'INTERNAL_ERROR'}));
   app.use((_req,res)=>res.status(404).json({error:'NOT_FOUND'}));
   return app;
 }
