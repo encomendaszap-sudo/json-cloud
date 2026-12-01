@@ -5,12 +5,12 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 export class AdminAuth {
  #sessions=new Map(); #attempts=new Map(); #busy=0;
  constructor(storage){this.storage=storage;}
- #setupCode=null; #setupBusy=false;
+ #setupBusy=false;
  async needsSetup(){return !(await this.storage.get('_system','admin',['owner'])).exists;}
- async enableSetup(){if(await this.needsSetup()){this.#setupCode=randomBytes(24).toString('base64url');console.info('JSON Cloud initial setup code: '+this.#setupCode);}}
- async setup(code,password){if(this.#setupBusy||!this.#setupCode||typeof code!=='string'||!timingSafeEqual(Buffer.from(digest(code)),Buffer.from(digest(this.#setupCode))))throw Error('SETUP_DENIED');this.#setupBusy=true;try{await this.provision(password);this.#setupCode=null;}finally{this.#setupBusy=false;}}
+ async enableSetup(){if(await this.needsSetup())console.info('JSON Cloud: first access setup available');}
+ async setup(password){if(this.#setupBusy)throw Error('SETUP_DENIED');this.#setupBusy=true;try{await this.provision(password);}finally{this.#setupBusy=false;}}
  async provision(password){
-  if(typeof password!=='string'||(password.length<16&&!(process.env.ADMIN_DEV_PIN==='true'&&/^\d{4}$/.test(password)))||password.length>256)throw new Error('INVALID_PASSWORD');
+  if(typeof password!=='string'||password.length<4||password.length>256)throw new Error('INVALID_PASSWORD');
   if((await this.storage.get('_system','admin',['owner'])).exists)throw new Error('ADMIN_ALREADY_EXISTS');
   const salt=randomBytes(32).toString('hex');
   const hash=(await derive(password,salt,64)).toString('hex');
@@ -18,7 +18,7 @@ export class AdminAuth {
  }
  async createAccount(username,password,role,appIds){
   if(typeof username!=='string'||! /^[a-z0-9_-]{3,64}$/.test(username)||username==='owner'||!['manager','viewer'].includes(role)||!Array.isArray(appIds)||!appIds.length||appIds.length>100||appIds.some(id=>typeof id!=='string'||!/^app_[0-9a-f-]{36}$/.test(id)))throw new Error('INVALID_ACCOUNT');
-  if(typeof password!=='string'||password.length<16||password.length>256)throw new Error('INVALID_PASSWORD');
+  if(typeof password!=='string'||password.length<4||password.length>256)throw new Error('INVALID_PASSWORD');
   const salt=randomBytes(32).toString('hex'),hash=(await derive(password,salt,64)).toString('hex');
   // Serialize account creation to prevent duplicate usernames.
   const task=(this.accountQueue??Promise.resolve()).catch(()=>{}).then(async()=>{
