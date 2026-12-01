@@ -1,7 +1,2 @@
 # Estado atual
-Implementado e enviado: bootstrap Express (server.js), configuração DATA_DIR, health check, motor JsonStorage e teste de isolamento/concorrência.
-Não verificado: execução de npm test, instalação de dependências e deploy Hostinger.
-Limitações conhecidas: storage ainda não ligado à API; autorização e cadastro inexistentes; revisão/idempotência duráveis pendentes; leitura cria diretórios; remoção da raiz grava objeto vazio; chaves restritas a ASCII alfanumérico, hífen e underscore; arrays são valores, não caminhos navegáveis. Validar symlinks e persistência real antes de produção.
-Próxima tarefa: revisar e testar storage, definir contratos de revisão e idempotência; implementar cadastro e credenciais antes de expor CRUD.
-
-Atualização: ApplicationRegistry implementado com cadastro e tokens por aplicação, hash, expiração e revogação. Testes escritos, não executados. Sem rotas públicas. Próximo: revisar storage e registry, implementar autorização por caminho e contrato de operações duráveis.
+Bootstrap Express, JsonStorage, ApplicationRegistry, política de caminhos e OperationService internos enviados. Testes escritos, ainda não executados. Nenhuma API de dados pública. Escopos por prefixo de segmentos; credenciais antigas mantêm acesso integral à aplicação. Revisões/idempotência duráveis, autenticação administrativa, HTTP e WebSocket pendentes. Mutações com requestId ou expectedRevision rejeitadas até suporte durável. Storage: leitura cria diretórios, remoção raiz grava objeto vazio, arrays não navegáveis, chaves ASCII restritas. Próximo: executar testes e implementar persistência atômica de revisões e deduplicação antes de expor transportes. Hostinger não validada.
