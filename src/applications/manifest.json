@@ -9,12 +9,14 @@
   ],
   "dependencies": [
     "storage",
-    "node:crypto"
+    "node:crypto",
+    "permissions"
   ],
   "invariants": [
     "system namespace reserved",
     "tokens stored as SHA-256 digests",
-    "credentials scoped to application"
+    "credentials scoped to application",
+    "path scopes checked at authorization"
   ],
   "tests": [
     "test/registry.test.js"
