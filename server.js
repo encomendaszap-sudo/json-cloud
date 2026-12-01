@@ -52,7 +52,13 @@ export async function startServer() {
   const stop=()=>{if(stopping)return;stopping=true;const drained=sockets.drain();sockets.close();server.close(async()=>{try{await drained;await release();process.exit(0);}catch{process.exit(1);}});setTimeout(()=>process.exit(1),15000).unref();};
   process.once('SIGTERM',stop);process.once('SIGINT',stop);
   try{await app.locals.services.adminAuth.enableSetup();}catch(e){await release();throw e;}
-  server.listen(Number(process.env.PORT || 3000), '0.0.0.0');
+  server.once('listening',()=>console.info('JSON Cloud HTTP server listening',JSON.stringify(server.address())));
+  if(path.basename(process.argv[1]??'')==='lsnode.js'){
+    console.info('JSON Cloud: using LiteSpeed managed listener');
+    server.listen();
+  }else{
+    server.listen(Number(process.env.PORT || 3000), '0.0.0.0');
+  }
 }
 
 // LiteSpeed loads the entry point with require() rather than executing it directly.
