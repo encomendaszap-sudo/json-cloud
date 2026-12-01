@@ -1,4 +1,6 @@
 import express from 'express';
+import {createServer} from 'node:http';
+import {attachWebSocket} from './src/websocket/server.js';
 import {JsonStorage} from './src/storage/json-storage.js';
 import {ApplicationRegistry} from './src/applications/registry.js';
 import {OperationService} from './src/operations/service.js';
@@ -28,7 +30,8 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   app.use((_req,res)=>res.status(404).json({error:'NOT_FOUND'}));
   return app;
 }
+export async function createCloudServer(options){const app=await createApp(options);const server=createServer(app);const sockets=attachWebSocket(server,app.locals.services.service);return {app,server,sockets};}
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const app = await createApp();
-  app.listen(Number(process.env.PORT || 3000), '0.0.0.0');
+  const {server} = await createCloudServer();
+  server.listen(Number(process.env.PORT || 3000), '0.0.0.0');
 }
