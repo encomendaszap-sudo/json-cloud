@@ -32,7 +32,8 @@
     },
     {
       "id": "http",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/http/manifest.json"
     },
     {
       "id": "websocket",
