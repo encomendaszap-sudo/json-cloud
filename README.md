@@ -18,3 +18,6 @@ Servidor Node.js / Express multiaplicação. Fase 1: bootstrap HTTP, configuraç
 6. SDK, backups e testes de implantação.
 
 Nunca publique dados, credenciais ou arquivos .env. Não habilite múltiplos processos escritores sem coordenação. Compatibilidade real com Hostinger ainda precisa de teste.
+
+## Backup offline
+Com o servidor parado, consulte [contrato de backup](docs/contracts/backup.md). Nunca restaure sobre o DATA_DIR existente.
