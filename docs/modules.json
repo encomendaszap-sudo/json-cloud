@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "id": "bootstrap",
+      "status": "implemented",
+      "entrypoint": "server.js"
+    },
+    {
+      "id": "storage",
+      "status": "implemented",
+      "manifest": "src/storage/manifest.json"
+    },
+    {
+      "id": "applications",
+      "status": "planned"
+    },
+    {
+      "id": "authentication",
+      "status": "planned"
+    },
+    {
+      "id": "permissions",
+      "status": "planned"
+    },
+    {
+      "id": "operations",
+      "status": "planned"
+    },
+    {
+      "id": "http",
+      "status": "planned"
+    },
+    {
+      "id": "websocket",
+      "status": "planned"
+    },
+    {
+      "id": "synchronization",
+      "status": "planned"
+    },
+    {
+      "id": "administration",
+      "status": "planned"
+    },
+    {
+      "id": "sdk",
+      "status": "planned"
+    },
+    {
+      "id": "audit",
+      "status": "planned"
+    },
+    {
+      "id": "backup",
+      "status": "planned"
+    }
+  ]
+}
