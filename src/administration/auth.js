@@ -5,6 +5,10 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 export class AdminAuth {
  #sessions=new Map(); #attempts=new Map(); #busy=0;
  constructor(storage){this.storage=storage;}
+ #setupCode=null; #setupBusy=false;
+ async needsSetup(){return !(await this.storage.get('_system','admin',['owner'])).exists;}
+ async enableSetup(){if(await this.needsSetup()){this.#setupCode=randomBytes(24).toString('base64url');console.info('JSON Cloud initial setup code: '+this.#setupCode);}}
+ async setup(code,password){if(this.#setupBusy||!this.#setupCode||typeof code!=='string'||!timingSafeEqual(Buffer.from(digest(code)),Buffer.from(digest(this.#setupCode))))throw Error('SETUP_DENIED');this.#setupBusy=true;try{await this.provision(password);this.#setupCode=null;}finally{this.#setupBusy=false;}}
  async provision(password){
   if(typeof password!=='string'||password.length<16||password.length>256)throw new Error('INVALID_PASSWORD');
   if((await this.storage.get('_system','admin',['owner'])).exists)throw new Error('ADMIN_ALREADY_EXISTS');

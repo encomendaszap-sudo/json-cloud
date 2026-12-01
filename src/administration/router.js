@@ -6,6 +6,14 @@ export function createAdminRouter(auth,registry,service,monitor){
  const r=express.Router();
  const audit=async(action,appId=null,outcome='success')=>{try{await monitor.record(action,appId,outcome);}catch{monitor.auditFailures=(monitor.auditFailures??0)+1;}};
  r.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+ r.get('/setup',async(_req,res)=>res.json({required:await auth.needsSetup()}));
+ r.post('/setup',async(req,res)=>{
+  if(!req.is('application/json'))return res.status(415).json({error:'JSON_REQUIRED'});
+  if(!await auth.needsSetup())return res.status(409).json({error:'ADMIN_ALREADY_EXISTS'});
+  if(req.body?.password!==req.body?.confirmation)return res.status(400).json({error:'PASSWORD_MISMATCH'});
+  try{await auth.setup(req.body?.code,req.body?.password);}catch(e){if(e.message==='SETUP_DENIED')return res.status(403).json({error:'SETUP_DENIED'});throw e;}
+  await audit('initial_setup');res.status(201).json({success:true});
+ });
  r.post('/login',async(req,res)=>{
   if(!req.is('application/json'))return res.status(415).json({error:'JSON_REQUIRED'});
   const s=await auth.login(req.body?.password,req.ip,req.body?.username??'owner');
