@@ -16,14 +16,20 @@
     "single writer process",
     "per-file mutation queue",
     "atomic rename",
-    "application directory isolation"
+    "application directory isolation",
+    "atomic data revision receipts and history"
   ],
   "tests": [
-    "test/json-storage.test.js"
+    "test/json-storage.test.js",
+    "test/durability.test.js",
+    "test/sync.test.js"
   ],
-  "contracts": [],
+  "contracts": [
+    "docs/contracts/operations.md"
+  ],
   "limitations": [
-    "durable revisions and idempotency pending",
-    "tests not executed"
+    "tests not executed",
+    "bounded receipts without expiry",
+    "snapshot sync, not event replay"
   ]
 }
