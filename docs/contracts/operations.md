@@ -1,2 +1,4 @@
 # Operations v2 (internal)
 execute({appId,token,action,path,data,requestId,expectedRevision,since}). get/sync exigem read; set/patch/push/remove exigem write e requestId. Escopos por segmentos. Revisão por arquivo; expectedRevision opcional; conflito explícito. Recibo por arquivo/credencial/requestId; reenvio idêntico retorna resultado original; conteúdo diferente rejeitado. sync usa since do mesmo caminho previamente consultado e retorna unchanged ou snapshot autorizado; histórico de 256 alterações, fallback snapshot. Não há replay de valores. Limites de estado 10 MB e 10000 recibos; sem expiração. Transporte deve mapear erros seguros.
+
+Limite de fila de mutações: 256 pendentes por processo, 64 por arquivo, incluindo operação ativa. Excesso retorna STORAGE_BUSY (HTTP 503); retry com mesmo requestId. Não limita leituras nem substitui rate limiting.
