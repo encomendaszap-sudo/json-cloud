@@ -1,4 +1,4 @@
-import { mkdir, readFile, open, rename, unlink, realpath, lstat } from 'node:fs/promises';
+import { mkdir, readFile, open, rename, unlink, realpath, lstat, readdir } from 'node:fs/promises';
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
 
@@ -48,6 +48,11 @@ export class JsonStorage {
       const dir=await open(path.dirname(file),'r');
       try{await dir.sync();}finally{await dir.close();}
     }finally{await unlink(temp).catch(e=>{if(e.code!=='ENOENT')throw e;});}
+  }
+  async listFiles(appId){
+    if(appId==='_system')throw new Error('INVALID_APPLICATION');
+    const entries=await readdir(await this.#directory(appId),{withFileTypes:true});
+    return entries.filter(e=>e.isFile()&&/^[A-Za-z0-9_-]{1,128}\.state\.json$/.test(e.name)).map(e=>e.name.slice(0,-11)).sort();
   }
   async get(appId,file,keys=[]){
     keys.forEach(segment);
