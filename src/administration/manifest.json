@@ -8,7 +8,8 @@
     "src/administration/ui/index.html",
     "src/administration/ui/main.js",
     "src/administration/ui/api.js",
-    "src/administration/ui/style.css"
+    "src/administration/ui/style.css",
+    "src/administration/ui/explorer.js"
   ],
   "exports": [
     "AdminAuth",
