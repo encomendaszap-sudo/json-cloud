@@ -1,0 +1,31 @@
+{
+  "id": "administration",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/administration/auth.js",
+    "src/administration/router.js",
+    "scripts/provision-admin.js"
+  ],
+  "exports": [
+    "AdminAuth",
+    "createAdminRouter"
+  ],
+  "dependencies": [
+    "storage",
+    "applications",
+    "express",
+    "node:crypto"
+  ],
+  "invariants": [
+    "offline provisioning",
+    "secure cookies",
+    "CSRF on authenticated mutations",
+    "no credential digest returned"
+  ],
+  "tests": [
+    "test/admin.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/admin.md"
+  ]
+}
