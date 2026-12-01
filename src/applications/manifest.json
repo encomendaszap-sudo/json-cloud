@@ -1,0 +1,25 @@
+{
+  "id": "applications",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/applications/registry.js"
+  ],
+  "exports": [
+    "ApplicationRegistry"
+  ],
+  "dependencies": [
+    "storage",
+    "node:crypto"
+  ],
+  "invariants": [
+    "system namespace reserved",
+    "tokens stored as SHA-256 digests",
+    "credentials scoped to application"
+  ],
+  "tests": [
+    "test/registry.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/credentials.md"
+  ]
+}
