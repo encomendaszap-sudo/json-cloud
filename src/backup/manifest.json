@@ -1,0 +1,29 @@
+{
+  "id": "backup",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/backup/service.js",
+    "scripts/backup.js"
+  ],
+  "exports": [
+    "createBackup",
+    "verifyBackup",
+    "restoreToNewRoot"
+  ],
+  "dependencies": [
+    "node:fs/promises",
+    "node:crypto"
+  ],
+  "invariants": [
+    "offline only",
+    "never overwrite existing root",
+    "preserve raw state",
+    "private backup"
+  ],
+  "tests": [
+    "test/backup.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/backup.md"
+  ]
+}
