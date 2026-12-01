@@ -3,3 +3,5 @@ POST /files/:app with Bearer token and raw binary body (up to 10 MiB), optional 
 
 ## File management
 Upload accepts any nonempty binary format, optional URL-encoded name query parameter (max 255 characters, no separators/control characters). GET /files/:app?search=NAME lists only readable references. DELETE /files/:app/:id removes an authorized reference, not physical bytes; physical garbage collection remains pending to avoid deleting shared content. Unknown formats are served as application/octet-stream attachments. Original downloads use Express sendFile range support. Browser CORS exposes Content-Disposition, X-Image-Cache, Content-Range and Accept-Ranges. Sharp remains optional until deployment dependency is installed.
+
+Sharp is now an optional npm dependency; normal npm install attempts installation automatically. If unavailable, originals remain accessible. PDF is served as attachment; recognized WAV, MP3 (ID3) and MP4 support range delivery. The platform administration panel lists/searches file references and authorized managers may remove them. Physical cleanup remains offline/pending.
