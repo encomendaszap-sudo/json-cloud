@@ -22,11 +22,13 @@
     },
     {
       "id": "permissions",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/permissions/manifest.json"
     },
     {
       "id": "operations",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/operations/manifest.json"
     },
     {
       "id": "http",
