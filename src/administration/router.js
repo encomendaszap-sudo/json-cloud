@@ -1,4 +1,5 @@
 import express from 'express';
+import {createFileRouter} from '../files/router.js';
 import {errorResponse} from '../operations/errors.js';
 const cookie='__Host-jsoncloud-admin';
 function token(req){return (req.get('Cookie')??'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookie+'='))?.slice(cookie.length+1);}
@@ -47,6 +48,8 @@ export function createAdminRouter(auth,registry,service,monitor){
  r.get('/applications/:id/credentials',async(req,res)=>res.json(await registry.listCredentials(req.params.id)));
  r.post('/applications/:id/credentials',async(req,res)=>{const k=await registry.issue(req.params.id,req.body??{});await audit('credential_issue',req.params.id);res.status(201).json(k);});
  r.delete('/applications/:id/credentials/:credential',async(req,res)=>{await registry.revoke(req.params.id,req.params.credential);await audit('credential_revoke',req.params.id);res.json({success:true});});
+ r.use('/binary/:id',(req,res,next)=>{const s=req.adminSession;if(s.role==='owner'||(s.appIds.includes(req.params.id)&&(['GET','HEAD'].includes(req.method)||s.role==='manager')))return next();res.status(403).json({error:'ACCESS_DENIED'});});
+ r.use('/binary',createFileRouter(registry.storage,registry,{administrative:true}));
  r.get('/applications/:id/blobs',async(req,res)=>{if(!await registry.get(req.params.id))throw Error('UNKNOWN_APPLICATION');const records=(await registry.storage.get('_system','files_'+req.params.id)).value??{};res.json(Object.values(records));});
  r.delete('/applications/:id/blobs/:file',async(req,res)=>{if(!await registry.get(req.params.id)||! /^[a-f0-9-]{36}$/.test(req.params.file))return res.status(404).json({error:'NOT_FOUND'});await registry.storage.mutate('_system','files_'+req.params.id,[req.params.file],'remove');await audit('file_reference_remove',req.params.id);res.json({success:true});});
  r.get('/applications/:id/files',async(req,res)=>res.json(await service.listAdminFiles(req.params.id)));

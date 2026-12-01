@@ -30,7 +30,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Binary uploads must bypass the JSON parser; mount after registry initialization.
-  app.use((req,res,next)=>req.path.startsWith('/files/')?next():express.json({limit:'1mb',strict:false})(req,res,next));
+  app.use((req,res,next)=>(req.path.startsWith('/files/')||req.path.startsWith('/admin/api/binary/'))?next():express.json({limit:'1mb',strict:false})(req,res,next));
   
   app.get('/health', (_req,res)=>res.json({status:'ok',service:'json-cloud'}));
   app.get('/', (_req,res)=>res.json({name:'JSON Cloud',version:'0.1.0'}));
@@ -43,7 +43,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   app.locals.services={storage,registry,service,adminAuth,monitor};
   app.use('/admin/api',createAdminRouter(adminAuth,registry,service,monitor));
   const ui=path.join(root,'src','administration','ui');
-  const security=(_req,res,next)=>{res.set({'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});next();};
+  const security=(_req,res,next)=>{res.set({'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});next();};
   app.get('/admin',security,(_req,res)=>res.sendFile(path.join(ui,'index.html')));
   app.use('/admin/assets',security,express.static(ui,{index:false,cacheControl:false}));
   app.get('/sdk/files.js',cors(parseOrigins(process.env.CORS_ORIGINS)),(_req,res)=>res.type('application/javascript').sendFile(path.join(root,'src','files','sdk.js')));

@@ -11,3 +11,5 @@ Each app has its own originals, variants and metadata. FILE_PROJECT_QUOTA_BYTES 
 
 ## JavaScript SDK
 Public module (contains no credentials): `/sdk/files.js`. Import `createFileClient` and pass `{baseUrl:'https://json.dotas.site',appId,token}`. Token may be an async callback returning the current user session. Methods: `upload(bytes,{name,visibility})`, `list(search)`, `download(id,{width,height})` returns Blob, `remove(id)`, `objectUrl(id,options)` returns a browser object URL; caller must revoke it. Upload raw File, Blob, Buffer or Uint8Array, not multipart. Never embed integration keys in public frontend. Cross-origin clients require configured CORS origins. Errors expose `message` and HTTP `status`.
+
+Administrative binary endpoints `/admin/api/binary/:app` and `/:id` reuse the same file router and quota. Cookie session and CSRF protect writes; project assignment is checked before access. Admin uploads with private visibility belong to the integration namespace, not an individual user. Panel supports upload, download and recognized image/audio/video preview. Preview downloads the complete original.
