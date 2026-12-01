@@ -39,6 +39,7 @@ export function createAdminRouter(auth,registry,service,monitor){
  r.post('/logout',async(req,res)=>{auth.logout(token(req));await audit('logout');res.clearCookie(cookie,{secure:true,httpOnly:true,sameSite:'strict',path:'/'}).json({success:true});});
  r.get('/applications',async(req,res)=>res.json((await registry.list()).filter(a=>req.adminSession.role==='owner'||req.adminSession.appIds.includes(a.id))));
  r.post('/applications',owner,async(req,res)=>{const a=await registry.create(req.body?.name);await audit('application_create',a.id);res.status(201).json(a);});
+ r.post('/applications/:id/initial-admin',owner,async(req,res)=>res.status(201).json(await registry.appAuth.create(req.params.id,{...req.body,role:'admin'},'bootstrap')));
  r.get('/applications/:id/credentials',async(req,res)=>res.json(await registry.listCredentials(req.params.id)));
  r.post('/applications/:id/credentials',async(req,res)=>{const k=await registry.issue(req.params.id,req.body??{});await audit('credential_issue',req.params.id);res.status(201).json(k);});
  r.delete('/applications/:id/credentials/:credential',async(req,res)=>{await registry.revoke(req.params.id,req.params.credential);await audit('credential_revoke',req.params.id);res.json({success:true});});
