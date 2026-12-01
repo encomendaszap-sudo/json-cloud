@@ -21,9 +21,23 @@ export function createFileRouter(storage,registry){
   if(!await allowed(q,'write',acl))return s.status(403).json({error:'ACCESS_DENIED'});
   const digest=hash(q.body),dir=await directory(storage.root,'blobs',app,'originals'),target=path.join(dir,digest);
   try{await stat(target);}catch(e){if(e.code!=='ENOENT')throw e;await atomic(target,q.body);}
-  const record={id,hash:digest,size:q.body.length,type:mime(q.body),owner,visibility,acl,createdAt:new Date().toISOString()};
+  const name=typeof q.query.name==='string'?q.query.name.trim():id;if(!name||name.length>255||/[\x00-\x1f\x7f/\\]/.test(name))return s.status(400).json({error:'INVALID_FILENAME'});
+  const record={name,id,hash:digest,size:q.body.length,type:mime(q.body),owner,visibility,acl,createdAt:new Date().toISOString()};
   await storage.mutate('_system','files_'+app,[id],'set',record);
   s.status(201).json({...record,url:'/files/'+app+'/'+id});
+ });
+ r.get('/:app',async(q,s)=>{
+  const records=(await storage.get('_system','files_'+q.params.app)).value??{};
+  const result=[];const search=typeof q.query.search==='string'?q.query.search.toLowerCase().slice(0,255):'';
+  for(const rec of Object.values(records)){if(search&&!String(rec.name??rec.id).toLowerCase().includes(search))continue;if(await allowed(q,'read',rec.acl))result.push({...rec,url:'/files/'+q.params.app+'/'+rec.id});}
+  s.json(result);
+ });
+ r.delete('/:app/:id',async(q,s)=>{
+  const {app,id}=q.params;if(!idPattern.test(id))return s.status(404).json({error:'NOT_FOUND'});
+  const rec=(await storage.get('_system','files_'+app,[id])).value;
+  if(!rec||!await allowed(q,'write',rec.acl))return s.status(404).json({error:'NOT_FOUND'});
+  await storage.mutate('_system','files_'+app,[id],'remove');
+  s.json({success:true});
  });
  r.get('/:app/:id',async(q,s)=>{
   const {app,id}=q.params;if(!idPattern.test(id))return s.status(404).json({error:'NOT_FOUND'});
@@ -32,7 +46,7 @@ export function createFileRouter(storage,registry){
   if(!hex.test(rec.hash))throw Error('INVALID_FILE');
   const original=path.join(storage.root,'blobs',app,'originals',rec.hash);
   const {w,h}=q.query;
-  if(w===undefined&&h===undefined){s.type(rec.type);if(rec.type==='application/octet-stream')s.attachment(id);return s.sendFile(original);}
+  if(w===undefined&&h===undefined){s.type(rec.type);if(rec.type==='application/octet-stream')s.attachment(rec.name??id).type('application/octet-stream');return s.sendFile(original);}
   const valid=v=>v===undefined||typeof v==='string'&&/^[1-9]\d{0,3}$/.test(v)&&Number(v)<=2048;
   if(!valid(w)||!valid(h)||!rec.type.startsWith('image/'))return s.status(400).json({error:'INVALID_RESIZE'});
   const dir=await directory(storage.root,'blobs',app,'variants'),key=rec.hash+'-v1-'+(w??'auto')+'x'+(h??'auto')+'.webp',target=path.join(dir,key);
