@@ -59,6 +59,21 @@ export class JsonStorage {
     for(const k of keys){if(!object(value)||!Object.hasOwn(value,k))return {exists:false,...meta};value=value[k];}
     return {exists:true,value,...meta};
   }
+  async sync(appId,file,keys=[],since=0){
+    if(appId==='_system')throw new Error('INVALID_APPLICATION');
+    keys.forEach(segment);
+    if(!Number.isSafeInteger(since)||since<0)throw new Error('INVALID_CURSOR');
+    const loaded=await this.#load(await this.#file(appId,file));
+    const state=loaded.exists?loaded.value:{value:{},revision:0,history:[]};
+    const history=state.history??[];
+    const revision=state.revision;
+    const covered=since<=revision&&(since===revision||(history.length>0&&since>=history[0].revision-1));
+    const overlaps=p=>keys.every((k,i)=>i>=p.length||p[i]===k);
+    if(covered&&!history.some(e=>e.revision>since&&overlaps(e.keys)))return {mode:'unchanged',revision};
+    let value=state.value,exists=loaded.exists;
+    for(const k of keys){if(!object(value)||!Object.hasOwn(value,k)){exists=false;break;}value=value[k];}
+    return {mode:'snapshot',revision,exists,...(exists?{value}:{})};
+  }
   async mutate(appId,file,keys,action,value,options={}){
     keys.forEach(segment);
     if(keys.length>64)throw new Error('MAX_DEPTH');
@@ -84,7 +99,7 @@ export class JsonStorage {
       let root=state.value;
       const finish=async(changed,id)=>{
         const result={changed,...(id?{id}:{}),...(durable?{revision:state.revision+(changed?1:0)}:{})};
-        if(durable){state.value=root;state.revision=result.revision;if(receiptKey)state.receipts[receiptKey]={fingerprint,result};if(changed||receiptKey)await this.#save(target,state);}
+        if(durable){state.value=root;state.revision=result.revision;if(changed){state.history=[...(state.history??[]),{revision:state.revision,keys:[...keys]}].slice(-256);}if(receiptKey)state.receipts[receiptKey]={fingerprint,result};if(changed||receiptKey)await this.#save(target,state);}
         else if(changed)await this.#save(target,root);
         return result;
       };
