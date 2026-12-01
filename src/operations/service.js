@@ -8,7 +8,7 @@ export class OperationService {
  async executeAdmin(input){
   if(!await this.registry.get(input.appId))throw new Error('UNKNOWN_APPLICATION');
   if(input.action!=='get'&&!Number.isSafeInteger(input.expectedRevision))throw new Error('REVISION_CONFLICT');
-  return this.#execute(input,'_admin_owner');
+  return this.#execute(input,'_admin_'+(input.adminUsername??'owner'));
  }
  async #executeClient(input){
   const {appId,token,action,path}=input;
