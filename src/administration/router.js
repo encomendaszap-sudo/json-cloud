@@ -39,7 +39,7 @@ export function createAdminRouter(auth,registry,service,monitor){
  r.get('/session',(req,res)=>res.json({csrf:req.adminSession.csrf,role:req.adminSession.role,username:req.adminSession.username}));
  r.post('/logout',async(req,res)=>{auth.logout(token(req));await audit('logout');res.clearCookie(cookie,{secure:true,httpOnly:true,sameSite:'strict',path:'/'}).json({success:true});});
  r.get('/applications',async(req,res)=>res.json((await registry.list()).filter(a=>req.adminSession.role==='owner'||req.adminSession.appIds.includes(a.id))));
- r.post('/applications',owner,async(req,res)=>{const a=await registry.create(req.body?.name);await audit('application_create',a.id);res.status(201).json(a);});
+ r.post('/applications',owner,async(req,res)=>{const a=await registry.create(req.body?.name);await audit('application_create',a.id);if(req.body?.integration===true){try{const k=await registry.issue(a.id,{permissions:['read','write'],scopes:['*']});await audit('credential_issue',a.id);return res.status(201).json({...a,integrationToken:k.token});}catch{ return res.status(201).json({...a,integrationError:'CREDENTIAL_ISSUE_FAILED'});}}res.status(201).json(a);});
  r.get('/applications/:id/users',owner,async(req,res)=>res.json(Object.values(await registry.appAuth.users(req.params.id)).map(({salt,digest,...u})=>u)));
  r.post('/applications/:id/users',owner,async(req,res)=>res.status(201).json(await registry.appAuth.create(req.params.id,req.body??{},{role:'admin'})));
  r.patch('/applications/:id/users/:user',owner,async(req,res)=>res.json(await registry.appAuth.update(req.params.id,req.params.user,req.body??{},{role:'admin'})));

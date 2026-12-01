@@ -1,0 +1,35 @@
+export function integrationGuide(app,base,key){
+ const ws=base.replace(/^http/,'ws')+'/ws';
+ return [
+ '# PROMPT DE INTEGRAÇÃO — JSON Cloud',
+ 'Implemente a integração real do projeto '+JSON.stringify(app.name)+'. Não invente endpoints nem altere o servidor.',
+ 'APP_ID='+app.id,'BASE_URL='+base,'WS_URL='+ws,'FILE_SDK='+base+'/sdk/files.js',
+ 'INTEGRATION_TOKEN='+(key??'[gere uma credencial no painel; o valor original não pode ser recuperado]'),
+ 'Guarde a chave de integração somente no backend, em variável de ambiente. Nunca publique em código, logs, frontend ou Git. No navegador use sessão individual do usuário.',
+ 'HTTP: Authorization: Bearer TOKEN. JSON: Content-Type: application/json. CORS e WS exigem origem autorizada pelo servidor (CORS_ORIGINS e WS_ORIGINS); não presuma que qualquer domínio esteja liberado.',
+ '## Autenticação individual',
+ 'POST /api/auth/'+app.id+'/login — {login,password}; retorna {token,user}. Sessão de 8 horas em memória; novo login após expiração/reinício.',
+ 'GET /api/auth/'+app.id+'/me — usuário atual. POST /api/auth/'+app.id+'/logout — encerra sessão.',
+ 'GET /api/auth/'+app.id+'/users — lista, apenas admin.',
+ 'POST /api/auth/'+app.id+'/users — {login,password,name,role,permissions,scopes}; admin. Senha 4–256 caracteres; use senha forte em produção.',
+ 'PATCH /api/auth/'+app.id+'/users/USER_ID — {role,permissions,scopes,disabled}; admin. Não desative o último administrador.',
+ 'POST /api/auth/'+app.id+'/shares — {path,userId,enabled}; proprietário ou admin; concede leitura de caminho privado e descendentes.',
+ '## Permissões',
+ 'admin tem acesso a todos os dados da aplicação. Usuário comum: private/USER_ID/... para leitura/escrita própria; public/... para leitura; compartilhamentos explícitos somente leitura. permissions: read/write; scopes: ["*"] ou prefixos autorizados. Outros papéis são nomes, não privilégios implícitos. Tokens de integração seguem seus próprios escopos e permissões. Nunca confie apenas na UI para autorizar.',
+ '## Dados JSON',
+ 'Prefixo /api/'+app.id+'/PATH. GET lê {exists,value,revision}; GET ?since=N sincroniza (mode snapshot ou unchanged, revision). POST adiciona objeto (push); PUT substitui; PATCH mescla objeto; DELETE remove. Escritas exigem Idempotency-Key único por operação; reutilize a mesma chave somente em retries da mesma operação. X-Expected-Revision opcional para controle de concorrência. POST retorna 201, demais 200. Caminhos separados por /, segmentos alfanuméricos, hífen e underscore; máximo 128 caracteres por segmento. Não use __proto__, constructor ou prototype.',
+ '## WebSocket',
+ 'Conecte em '+ws+'. Em até 10 segundos envie '+JSON.stringify({action:'auth',requestId:'auth1',appId:app.id,token:'TOKEN'})+'. Aguarde {requestId,success:true}.',
+ 'Mensagens: {action,requestId,path,data,expectedRevision,since}. Ações get,sync,set,patch,push,remove,subscribe,unsubscribe. Resposta {requestId,success,result} ou {requestId,success:false,error}. Eventos {type:"change",path,mode,revision,...} ou subscription_error. Subscribe retorna snapshot inicial. Reconecte com backoff, autentique e reinscreva; mantenha fila local de operações e IDs estáveis. Não trate WebSocket como transporte de arquivos.',
+ '## Arquivos',
+ 'POST /files/'+app.id+'?name=NOME&visibility=private — corpo binário bruto, não multipart; máximo 10 MiB. Retorna 201 com id,hash,size,type,name,owner,visibility,acl,url.',
+ 'GET /files/'+app.id+'?search=NOME — lista referências legíveis. GET /files/'+app.id+'/ID — original. GET /files/'+app.id+'/ID?w=300&h=200 — WebP proporcional para PNG/JPEG/WebP, máximo 2048 por dimensão; X-Image-Cache HIT/MISS. DELETE /files/'+app.id+'/ID — remove referência. Público significa autenticados da aplicação, não internet anônima.',
+ 'SDK: import {createFileClient} from "'+base+'/sdk/files.js"; const files=createFileClient({baseUrl:'+JSON.stringify(base)+',appId:'+JSON.stringify(app.id)+',token:()=>currentUserToken});',
+ 'Métodos upload(file,{name,visibility}), list(search), download(id,{width,height}), objectUrl(id,options), remove(id). Revogue URLs locais com URL.revokeObjectURL. Deduplicação SHA-256 por projeto; cota lógica padrão 512 MiB; cache separado.',
+ '## Erros e testes',
+ '401: autenticar novamente; 403: acesso negado; 404: arquivo ausente ou não autorizado; 409: conflito de revisão/idempotência; 413: limite; 429: aguardar; 503: retry com backoff. Leia {error}. Não repita escritas com novo ID após timeout.',
+ 'Teste login, leitura/escrita própria, bloqueio entre usuários e projetos, compartilhamento/revogação, retry idempotente, reconexão WS, upload binário, download original, resize/cache e exclusão de referência. Não declare sucesso antes de testar no ambiente real.',
+ '## Arquitetura',
+ 'Centralize cliente HTTP/WS, sessão, fila offline e arquivos em módulos separados. Use configuração por ambiente. Preserve contratos existentes e documente alterações. GET /health verifica disponibilidade, não valida todas as funções.'
+ ].join('\n\n');
+}
