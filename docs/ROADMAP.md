@@ -8,7 +8,7 @@
 - [x] Contrato de operações, revisões e idempotência por arquivo escritos
 - [x] Histórico de caminhos e sync por snapshot escritos
 - [ ] Validar testes e política de retenção de recibos
-- [ ] HTTP autenticado
+- [x] HTTP autenticado escrito (testes pendentes)
 - [ ] WebSocket autenticado e sincronização
 - [ ] Console administrativo responsivo
 - [ ] SDK, auditoria e backups
