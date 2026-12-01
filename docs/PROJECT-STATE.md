@@ -4,3 +4,5 @@ Bootstrap, storage, registry, permissões e operações internas implementados. 
 Contas administrativas owner/manager/viewer e isolamento por aplicação implementados sem validação executada. Próximo: backups e restauração; testar isolamento antes de produção. Alteração de papéis, recuperação de senha e auditoria individual pendentes.
 
 Backup offline completo ou por aplicação, verificação SHA256 e restauração completa em novo DATA_DIR implementados. Painel, agendamento, retenção, restauração parcial e coordenação de escritores pendentes. Próximo: SDK e validação integrada. Nenhum teste executado.
+
+SDK JavaScript nativo implementado: HTTP, WebSocket, fallback com requestId, reconexão e inscrições. Fila offline persistente, CORS, testes integrados e publicação pendentes. Próximo: validação real e correção de falhas.
