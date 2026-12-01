@@ -1,0 +1,26 @@
+{
+  "id": "operations",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/operations/service.js"
+  ],
+  "exports": [
+    "OperationService"
+  ],
+  "dependencies": [
+    "permissions",
+    "applications",
+    "storage"
+  ],
+  "invariants": [
+    "authorize every operation",
+    "no transport dependency",
+    "durable mutations not yet available"
+  ],
+  "tests": [
+    "test/operations.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/operations.md"
+  ]
+}
