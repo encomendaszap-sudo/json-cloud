@@ -3,6 +3,7 @@ import {errorResponse} from '../operations/errors.js';
 export function attachWebSocket(server,service){
  const wss=new WebSocketServer({server,path:'/ws',maxPayload:1024*1024,perMessageDeflate:false});
  const sessions=new Map();
+ wss.metrics=()=>({active:sessions.size,authenticated:[...sessions.values()].filter(s=>s.token).length,subscriptions:[...sessions.values()].reduce((n,s)=>n+s.subs.size,0)});
  const send=(ws,data)=>{if(ws.readyState!==WebSocket.OPEN)return;if(ws.bufferedAmount>2*1024*1024){ws.close(1013,'Backpressure');return;}ws.send(JSON.stringify(data));};
  const refresh=async(ws,s,sub)=>{
   try{
