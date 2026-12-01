@@ -1,0 +1,26 @@
+{
+  "id": "http",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/http/router.js"
+  ],
+  "exports": [
+    "createDataRouter"
+  ],
+  "dependencies": [
+    "operations",
+    "express"
+  ],
+  "invariants": [
+    "Bearer authentication",
+    "no-store",
+    "safe error mapping",
+    "shared operation service"
+  ],
+  "tests": [
+    "test/http.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/http.md"
+  ]
+}
