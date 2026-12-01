@@ -1,5 +1,5 @@
 import { mkdir, readFile, open, rename, unlink, realpath, lstat } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
 
 const forbidden = new Set(['__proto__','constructor','prototype']);
@@ -27,7 +27,7 @@ export class JsonStorage {
     if(await realpath(dir)!==dir)throw new Error('UNSAFE_DIRECTORY');
     return dir;
   }
-  async #file(appId,file){return path.join(await this.#directory(appId),segment(file)+'.json');}
+  async #file(appId,file){const dir=await this.#directory(appId);segment(file);if(appId!=='_system'){try{await lstat(path.join(dir,file+'.json'));throw new Error('LEGACY_MIGRATION_REQUIRED');}catch(e){if(e.code!=='ENOENT')throw e;}}return path.join(dir,file+(appId==='_system'?'.json':'.state.json'));}
   async #load(file){
     try {
       const stat=await lstat(file);
@@ -52,12 +52,14 @@ export class JsonStorage {
   async get(appId,file,keys=[]){
     keys.forEach(segment);
     const loaded=await this.#load(await this.#file(appId,file));
-    if(!loaded.exists)return {exists:false};
-    let value=loaded.value;
-    for(const k of keys){if(!object(value)||!Object.hasOwn(value,k))return {exists:false};value=value[k];}
-    return {exists:true,value};
+    const state=appId==='_system'?{value:loaded.value,revision:0}:loaded.exists?loaded.value:{value:{},revision:0};
+    const meta=appId==='_system'?{}:{revision:state.revision};
+    if(!loaded.exists)return {exists:false,...meta};
+    let value=state.value;
+    for(const k of keys){if(!object(value)||!Object.hasOwn(value,k))return {exists:false,...meta};value=value[k];}
+    return {exists:true,value,...meta};
   }
-  async mutate(appId,file,keys,action,value){
+  async mutate(appId,file,keys,action,value,options={}){
     keys.forEach(segment);
     if(keys.length>64)throw new Error('MAX_DEPTH');
     if(!['set','patch','remove','push'].includes(action))throw new Error('INVALID_ACTION');
@@ -66,20 +68,39 @@ export class JsonStorage {
     const previous=this.#queues.get(target)||Promise.resolve();
     const task=previous.catch(()=>{}).then(async()=>{
       const loaded=await this.#load(target);
-      let root=loaded.value;
+      const durable=appId!=='_system';
+      const state=durable?(loaded.exists?loaded.value:{value:{},revision:0,receipts:{}}):{value:loaded.value,revision:0,receipts:{}};
+      const {requestId,credentialId,expectedRevision}=options;
+      let receiptKey, fingerprint;
+      if(durable&&requestId!==undefined){
+        segment(requestId);segment(credentialId);
+        receiptKey=createHash('sha256').update(JSON.stringify([credentialId,requestId])).digest('hex');
+        fingerprint=createHash('sha256').update(JSON.stringify([keys,action,value,expectedRevision])).digest('hex');
+        const prior=state.receipts[receiptKey];
+        if(prior){if(prior.fingerprint!==fingerprint)throw new Error('REQUEST_ID_REUSED');return prior.result;}
+        if(Object.keys(state.receipts).length>=10000)throw new Error('RECEIPT_LIMIT');
+      }
+      if(expectedRevision!==undefined&&(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision!==state.revision))throw new Error('REVISION_CONFLICT');
+      let root=state.value;
+      const finish=async(changed,id)=>{
+        const result={changed,...(id?{id}:{}),...(durable?{revision:state.revision+(changed?1:0)}:{})};
+        if(durable){state.value=root;state.revision=result.revision;if(receiptKey)state.receipts[receiptKey]={fingerprint,result};if(changed||receiptKey)await this.#save(target,state);}
+        else if(changed)await this.#save(target,root);
+        return result;
+      };
       let parent=null,key=null,node=root;
       for(const k of keys){
         if(!object(node))throw new Error('PATH_CONFLICT');
         parent=node;key=k;
         if(!Object.hasOwn(node,k)){
-          if(action==='remove')return {changed:false};
+          if(action==='remove')return finish(false);
           node[k]={};
         }
         node=node[k];
       }
       let id;
       if(action==='remove'){
-        if(!loaded.exists)return {changed:false};
+        if(!loaded.exists)return finish(false);
         if(parent)delete parent[key];else root={};
       }else{
         let next=value;
@@ -93,8 +114,7 @@ export class JsonStorage {
         }
         if(parent)parent[key]=next;else root=next;
       }
-      await this.#save(target,root);
-      return {changed:true,...(id?{id}:{})};
+      return finish(true,id);
     });
     this.#queues.set(target,task);
     try{return await task;}finally{if(this.#queues.get(target)===task)this.#queues.delete(target);}
