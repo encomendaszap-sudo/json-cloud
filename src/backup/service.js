@@ -26,17 +26,21 @@ export async function createBackup(root,appId=null){
    entries.push({appId:id,name,sha256:hash(data),data:data.toString('base64')});
   }
  }
+ if(appId===null){
+  const blobs=path.join(root,'blobs');let ids=[];try{if(await realpath(blobs)!==blobs)throw Error('UNSAFE_DIRECTORY');ids=await readdir(blobs);}catch(e){if(e.code!=='ENOENT')throw e;}
+  for(const id of ids){if(!validApp(id)||id==='_system')throw Error('INVALID_APPLICATION');const dir=path.join(blobs,id,'originals');try{if(await realpath(dir)!==dir)throw Error('UNSAFE_DIRECTORY');}catch(e){if(e.code==='ENOENT')continue;throw e;}for(const name of await readdir(dir)){if(!/^[a-f0-9]{64}$/.test(name))throw Error('UNEXPECTED_FILE');const file=path.join(dir,name),st=await lstat(file);if(!st.isFile()||st.size>10*1024*1024)throw Error('UNSAFE_FILE');bytes+=st.size;if(bytes>limit||entries.length>=10000)throw Error('BACKUP_LIMIT');const data=await readFile(file);if(hash(data)!==name)throw Error('INVALID_FILE');entries.push({appId:id,name:'blob-'+name,sha256:name,data:data.toString('base64')});}}
+ }
  return {version:1,createdAt:new Date().toISOString(),scope:appId??'full',entries,manifestHash:hash(JSON.stringify(entries.map(({appId,name,sha256})=>[appId,name,sha256])))};
 }
 export function verifyBackup(backup){
  if(backup?.version!==1||!(backup.scope==='full'||(validApp(backup.scope)&&backup.scope!=='_system'))||!Array.isArray(backup.entries)||backup.entries.length>10000)throw Error('INVALID_BACKUP');
  const seen=new Set();let bytes=0;
  for(const e of backup.entries){
-  if(!e||!validApp(e.appId)||!validFile(e.name)||(backup.scope!=='full'&&e.appId!==backup.scope)||typeof e.data!=='string'||e.data.length>14*1024*1024)throw Error('INVALID_BACKUP');
+  if(!e||!validApp(e.appId)||!(validFile(e.name)||(backup.scope==='full'&&e.appId!=='_system'&&/^blob-[a-f0-9]{64}$/.test(e.name)&&e.name.slice(5)===e.sha256))||(backup.scope!=='full'&&e.appId!==backup.scope)||typeof e.data!=='string'||e.data.length>14*1024*1024)throw Error('INVALID_BACKUP');
   const key=e.appId+'/'+e.name;if(seen.has(key))throw Error('INVALID_BACKUP');seen.add(key);
   const b=Buffer.from(e.data,'base64');bytes+=b.length;
   if(bytes>limit||b.length>10*1024*1024||hash(b)!==e.sha256||b.toString('base64')!==e.data)throw Error('INVALID_BACKUP');
-  JSON.parse(b.toString('utf8'));
+  if(!e.name.startsWith('blob-'))JSON.parse(b.toString('utf8'));
  }
  if(backup.manifestHash!==undefined&&backup.manifestHash!==hash(JSON.stringify(backup.entries.map(({appId,name,sha256})=>[appId,name,sha256]))))throw Error('INVALID_BACKUP');
  return {files:seen.size,bytes};
@@ -50,9 +54,10 @@ export async function restoreToNewRoot(backup,destination){
  const staging=await mkdtemp(path.join(parent,'.json-cloud-restore-'));
  try{
   await mkdir(path.join(staging,'applications'),{mode:0o700});
-  for(const e of backup.entries){const dir=path.join(staging,'applications',e.appId);await mkdir(dir,{recursive:true,mode:0o700});await writeFile(path.join(dir,e.name),Buffer.from(e.data,'base64'),{flag:'wx',mode:0o600});}
+  for(const e of backup.entries){const binary=e.name.startsWith('blob-');const dir=binary?path.join(staging,'blobs',e.appId,'originals'):path.join(staging,'applications',e.appId);await mkdir(dir,{recursive:true,mode:0o700});await writeFile(path.join(dir,binary?e.name.slice(5):e.name),Buffer.from(e.data,'base64'),{flag:'wx',mode:0o600});}
   // Reserve the destination exclusively; never replace an existing data directory.
   await mkdir(destination,{mode:0o700});
   await rename(path.join(staging,'applications'),path.join(destination,'applications'));
+  if(backup.entries.some(e=>e.name.startsWith('blob-')))await rename(path.join(staging,'blobs'),path.join(destination,'blobs'));
  }finally{await rm(staging,{recursive:true,force:true});}
 }
