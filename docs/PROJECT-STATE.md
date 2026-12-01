@@ -16,3 +16,5 @@ Auditoria 12.4: política Origin WS explícita, drenagem de tarefas WS inclusive
 12.5: SDK outbox opcional persistente, adaptador localStorage, FIFO, retry periódico com requestId e confirmação explícita, bloqueio por conflito. Sem coordenação multiaba ou adaptador Node persistente pronto; testes escritos não executados. Próximo: backup, desempenho e validação integrada.
 
 12.6: limites de fila de mutações e verificação adicional de manifesto de backup, compatível com arquivos antigos. Sem benchmark ou testes confirmados; limite de recibos permanece para evitar duplicação. Próximo: validação integrada e revisão Hostinger.
+
+12.7: test/integration.test.js cobre HTTP -> WS com mesmo recibo, SDK e outbox. Consulta de workflow por commit retornou lista vazia (conector filtra PR); não comprova execução nem aprovação. Publicação bloqueada até npm test e validação de proxy/volume.
