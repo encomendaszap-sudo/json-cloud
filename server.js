@@ -45,31 +45,48 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
 }
 export async function createCloudServer(options){const app=await createApp(options);const server=createServer(app);const sockets=attachWebSocket(server,app.locals.services.service,{origins:parseOrigins(process.env.WS_ORIGINS??process.env.CORS_ORIGINS)});app.locals.services.monitor.connections=sockets.metrics;return {app,server,sockets};}
 export async function startServer() {
-  const {app,server,sockets} = await createCloudServer();
-  // Allow the previous deployment to drain before acquiring exclusive storage.
-  let release;
-  const deadline=Date.now()+30000;
-  let warned=false;
-  while(!release){
-    try{release=await acquireWriter(app.locals.services.storage.root);}
-    catch(e){
-      if(e.message!=='WRITER_LOCKED'||Date.now()>=deadline)throw e;
-      if(!warned){console.info('JSON Cloud: waiting for previous writer to release storage');warned=true;}
-      await new Promise(resolve=>setTimeout(resolve,1000));
-    }
-  }
-  server.once('error',async e=>{await release();console.error(e.code??'SERVER_ERROR');process.exit(1);});
-  let stopping=false;
-  const stop=()=>{if(stopping)return;stopping=true;const drained=sockets.drain();sockets.close();server.close(async()=>{try{await drained;await release();process.exit(0);}catch{process.exit(1);}});setTimeout(()=>process.exit(1),15000).unref();};
+  // Bind immediately; only the elected writer serves application traffic.
+  let app=null,sockets=null,release=null,stopping=false,ready=false;
+  const server=createServer((req,res)=>{
+    if(ready)return app(req,res);
+    res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':'2'});
+    res.end(JSON.stringify({status:'starting',error:'WRITER_PENDING'}));
+  });
+  const rejectUpgrade=(req,socket)=>{if(!ready)socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');};
+  server.on('upgrade',rejectUpgrade);
+  server.once('error',e=>{console.error('JSON Cloud listener failed:',e);process.exit(1);});
+  const stop=()=>{
+    if(stopping)return;stopping=true;ready=false;
+    const drained=sockets?.drain();sockets?.close();
+    server.close(async()=>{try{await drained;await release?.();process.exit(0);}catch{process.exit(1);}});
+    setTimeout(()=>process.exit(1),15000).unref();
+  };
   process.once('SIGTERM',stop);process.once('SIGINT',stop);
-  try{await app.locals.services.adminAuth.enableSetup();}catch(e){await release();throw e;}
   server.once('listening',()=>console.info('JSON Cloud HTTP server listening',JSON.stringify(server.address())));
   if(path.basename(process.argv[1]??'')==='lsnode.js'){
     console.info('JSON Cloud: using LiteSpeed managed listener');
     server.listen();
-  }else{
-    server.listen(Number(process.env.PORT || 3000), '0.0.0.0');
+  }else server.listen(Number(process.env.PORT||3000),'0.0.0.0');
+  app=await createApp();
+  let warned=false;
+  while(!stopping){
+    try{release=await acquireWriter(app.locals.services.storage.root);break;}
+    catch(e){
+      if(e.message!=='WRITER_LOCKED')throw e;
+      if(!warned){console.info('JSON Cloud: listener ready; waiting for exclusive writer');warned=true;}
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
   }
+  if(stopping){await release?.();return;}
+  try{
+    await app.locals.services.adminAuth.enableSetup();
+    if(stopping)return;
+    sockets=attachWebSocket(server,app.locals.services.service,{origins:parseOrigins(process.env.WS_ORIGINS??process.env.CORS_ORIGINS)});
+    app.locals.services.monitor.connections=sockets.metrics;
+    server.removeListener('upgrade',rejectUpgrade);
+    ready=true;
+    console.info('JSON Cloud: writer acquired; HTTP and WebSocket ready');
+  }catch(e){await release();throw e;}
 }
 
 // LiteSpeed loads the entry point with require() rather than executing it directly.
