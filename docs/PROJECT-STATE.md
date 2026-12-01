@@ -6,3 +6,5 @@ Contas administrativas owner/manager/viewer e isolamento por aplicação impleme
 Backup offline completo ou por aplicação, verificação SHA256 e restauração completa em novo DATA_DIR implementados. Painel, agendamento, retenção, restauração parcial e coordenação de escritores pendentes. Próximo: SDK e validação integrada. Nenhum teste executado.
 
 SDK JavaScript nativo implementado: HTTP, WebSocket, fallback com requestId, reconexão e inscrições. Fila offline persistente, CORS, testes integrados e publicação pendentes. Próximo: validação real e correção de falhas.
+
+Auditoria inicial: CI Node 22 configurada em push/PR/manual; corrigido carregamento de sessão delegada no painel, limpeza de dados administrativos no logout e rejeição de DATA_DIR com symlink. Clone local bloqueado por DNS; resultado CI ainda não confirmado. Não publicar antes dos testes e revisão de limites, CORS, fila offline e escritor único.
