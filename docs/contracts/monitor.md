@@ -1,0 +1,2 @@
+# Monitor v1
+GET /admin/api/metrics returns process-local operation counts, uptime, RSS and socket counts. GET /admin/api/audit?day=YYYY-MM-DD returns latest 200 daily records. Global administrator only. Audit records contain action, app ID, timestamp and outcome; no payloads or tokens. Audit is best effort, not atomic with operations; failure counter exposed. Daily files inherit storage size limit; retention and tamper evidence pending.
