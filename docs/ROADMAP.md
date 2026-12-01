@@ -5,7 +5,9 @@
 - [x] Cadastro e credenciais por aplicação escritos (testes pendentes)
 - [x] Permissões por caminho e serviço interno escritos (testes pendentes)
 - [ ] Autenticação administrativa
-- [ ] Contrato de operações, revisões e idempotência durável
+- [x] Contrato de operações, revisões e idempotência por arquivo escritos
+- [x] Histórico de caminhos e sync por snapshot escritos
+- [ ] Validar testes e política de retenção de recibos
 - [ ] HTTP autenticado
 - [ ] WebSocket autenticado e sincronização
 - [ ] Console administrativo responsivo
