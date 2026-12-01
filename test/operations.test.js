@@ -12,11 +12,12 @@ test('scoped operations deny ancestors, siblings and other applications',async t
  const storage=new JsonStorage(dir),registry=new ApplicationRegistry(storage),service=new OperationService(storage,registry);
  const a=await registry.create('A'),b=await registry.create('B');
  const {token}=await registry.issue(a.id,{permissions:['read','write'],scopes:['orders/123/status']});
- const call=(path,action='get',extra={})=>service.execute({appId:a.id,token,path,action,...extra});
+ const call=(path,action='get',extra={})=>service.execute({appId:a.id,token,path,action,requestId:'default',...extra});
  await call('orders/123/status','set',{data:'ok'});
- assert.deepEqual(await call('orders/123/status'),{exists:true,value:'ok'});
+ assert.deepEqual(await call('orders/123/status'),{exists:true,value:'ok',revision:1});
  for(const p of ['orders','orders/123','orders/123/status2','orders/124/status'])await assert.rejects(call(p),/ACCESS_DENIED/);
  await assert.rejects(call('orders/123','patch',{data:{status:'bad'}}),/ACCESS_DENIED/);
  await assert.rejects(call('orders/123/status','set',{appId:b.id,data:'bad'}),/ACCESS_DENIED/);
- await assert.rejects(call('orders/123/status','set',{data:'bad',requestId:'abc'}),/DURABLE_MUTATIONS_NOT_READY/);
+ await assert.rejects(call('orders/123/status','set',{data:'bad',requestId:'default'}),/REQUEST_ID_REUSED/);
+ await assert.rejects(call('orders/123/status','set',{data:'bad',requestId:'abc',expectedRevision:0}),/REVISION_CONFLICT/);
 });
