@@ -4,7 +4,11 @@
   "entrypoints": [
     "src/administration/auth.js",
     "src/administration/router.js",
-    "scripts/provision-admin.js"
+    "scripts/provision-admin.js",
+    "src/administration/ui/index.html",
+    "src/administration/ui/main.js",
+    "src/administration/ui/api.js",
+    "src/administration/ui/style.css"
   ],
   "exports": [
     "AdminAuth",
