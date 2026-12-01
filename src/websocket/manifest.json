@@ -1,0 +1,26 @@
+{
+  "id": "websocket",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/websocket/server.js"
+  ],
+  "exports": [
+    "attachWebSocket"
+  ],
+  "dependencies": [
+    "operations",
+    "applications",
+    "ws"
+  ],
+  "invariants": [
+    "authenticated session",
+    "authorized snapshot per subscription",
+    "bounded queues"
+  ],
+  "tests": [
+    "test/websocket.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/websocket.md"
+  ]
+}
