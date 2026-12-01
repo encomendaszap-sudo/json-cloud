@@ -1,0 +1,2 @@
+# Admin v1
+Provisionamento offline com DATA_DIR e ADMIN_INITIAL_PASSWORD, executar node scripts/provision-admin.js com servidor parado. Senha mínima 16 caracteres, scrypt com salt. Sessão em memória de 8h, cookie Secure HttpOnly SameSite Strict, CSRF obrigatório em mutações. HTTPS obrigatório. API /admin/api/login, /session, /logout, /applications, /applications/:id/credentials. Somente administrador global inicial. Interface visual, papéis, auditoria e explorador pendentes. Rate limit por IP observado pelo Express; configurar proxy confiável antes da produção.
