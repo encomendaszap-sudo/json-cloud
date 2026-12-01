@@ -39,7 +39,7 @@ export function createAdminRouter(auth,registry,service,monitor){
  r.post('/applications/:id/data',async(req,res)=>{
   const {action,path,data,expectedRevision,requestId}=req.body??{};
   if(!['set','remove'].includes(action))return res.status(400).json({error:'INVALID_ACTION'});
-  const result=await service.executeAdmin({appId:req.params.id,action,path,data,expectedRevision,requestId});await audit('data_'+action,req.params.id);res.json(result);
+  const result=await service.executeAdmin({appId:req.params.id,action,path,data,expectedRevision,requestId,adminUsername:req.adminSession.username});await audit('data_'+action,req.params.id);res.json(result);
  });
  r.use((e,_req,res,_next)=>{const known=['INVALID_ACCOUNT','INVALID_PASSWORD','ADMIN_ALREADY_EXISTS','INVALID_NAME','INVALID_PERMISSIONS','INVALID_EXPIRATION','INVALID_SCOPES','INVALID_PATH','UNKNOWN_APPLICATION','UNKNOWN_CREDENTIAL'];const mapped=errorResponse(e);res.status(e.message==='RATE_LIMIT'?429:known.includes(e.message)?400:mapped.status).json({error:e.message==='RATE_LIMIT'||known.includes(e.message)?e.message:mapped.error});});
  return r;
