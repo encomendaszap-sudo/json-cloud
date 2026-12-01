@@ -19,9 +19,10 @@ export async function sweepProject(root,app,{apply=false}={}){
    try{if(await realpath(dir)!==dir)throw Error('UNSAFE_DIRECTORY');}catch(e){if(e.code==='ENOENT')continue;throw e;}
    for(const name of await readdir(dir)){
     const match=(kind==='originals'?/^([a-f0-9]{64})$/:/^([a-f0-9]{64})-v1-(?:auto|\d{1,4})x(?:auto|\d{1,4})\.webp$/).exec(name);
-    if(!match||live.has(match[1]))continue;
+    if(!match)continue;
+    const referenced=live.has(match[1]);if(referenced&&kind==='originals')continue;
     const target=path.join(dir,name),st=await lstat(target);
-    if(!st.isFile()||Date.now()-st.mtimeMs<86400000)continue;
+    if(!st.isFile()||Date.now()-st.mtimeMs<(referenced?30*86400000:86400000))continue;
     if(apply)await unlink(target);
     removed.push(kind+'/'+name);bytes+=st.size;
    }

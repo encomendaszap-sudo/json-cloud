@@ -1,4 +1,5 @@
 import express from 'express';
+import {serialize} from '../files/coordination.js';
 import {createFileRouter} from '../files/router.js';
 import {errorResponse} from '../operations/errors.js';
 const cookie='__Host-jsoncloud-admin';
@@ -51,7 +52,7 @@ export function createAdminRouter(auth,registry,service,monitor){
  r.use('/binary/:id',(req,res,next)=>{const s=req.adminSession;if(s.role==='owner'||(s.appIds.includes(req.params.id)&&(['GET','HEAD'].includes(req.method)||s.role==='manager')))return next();res.status(403).json({error:'ACCESS_DENIED'});});
  r.use('/binary',createFileRouter(registry.storage,registry,{administrative:true}));
  r.get('/applications/:id/blobs',async(req,res)=>{if(!await registry.get(req.params.id))throw Error('UNKNOWN_APPLICATION');const records=(await registry.storage.get('_system','files_'+req.params.id)).value??{};res.json(Object.values(records));});
- r.delete('/applications/:id/blobs/:file',async(req,res)=>{if(!await registry.get(req.params.id)||! /^[a-f0-9-]{36}$/.test(req.params.file))return res.status(404).json({error:'NOT_FOUND'});await registry.storage.mutate('_system','files_'+req.params.id,[req.params.file],'remove');await audit('file_reference_remove',req.params.id);res.json({success:true});});
+ r.delete('/applications/:id/blobs/:file',async(req,res)=>{if(!await registry.get(req.params.id)||! /^[a-f0-9-]{36}$/.test(req.params.file))return res.status(404).json({error:'NOT_FOUND'});await serialize(req.params.id,()=>registry.storage.mutate('_system','files_'+req.params.id,[req.params.file],'remove'));await audit('file_reference_remove',req.params.id);res.json({success:true});});
  r.get('/applications/:id/files',async(req,res)=>res.json(await service.listAdminFiles(req.params.id)));
  r.get('/applications/:id/data',async(req,res)=>res.json(await service.executeAdmin({appId:req.params.id,action:'get',path:req.query.path})));
  r.post('/applications/:id/data',async(req,res)=>{

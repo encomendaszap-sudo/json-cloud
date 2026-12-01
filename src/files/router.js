@@ -1,6 +1,6 @@
 import express from 'express';
 import {createHash,randomUUID} from 'node:crypto';
-import {mkdir,writeFile,rename,unlink,stat,realpath} from 'node:fs/promises';
+import {mkdir,writeFile,rename,unlink,stat,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const hex=/^[a-f0-9]{64}$/;
@@ -30,7 +30,7 @@ export function createFileRouter(storage,registry,{administrative=false}={}){
   if(used+q.body.length>quota)return s.status(413).json({error:'PROJECT_QUOTA_EXCEEDED'});
   if(!await allowed(q,'write',acl))return s.status(403).json({error:'ACCESS_DENIED'});
   const digest=hash(q.body),dir=await directory(storage.root,'blobs',app,'originals'),target=path.join(dir,digest);
-  try{await stat(target);}catch(e){if(e.code!=='ENOENT')throw e;await atomic(target,q.body);}
+  try{if(!(await lstat(target)).isFile())throw Error('UNSAFE_FILE');}catch(e){if(e.code!=='ENOENT')throw e;await atomic(target,q.body);}
   const record={name,id,hash:digest,size:q.body.length,type:mime(q.body),owner,visibility,acl,createdAt:new Date().toISOString()};
   await storage.mutate('_system','files_'+app,[id],'set',record);
   s.status(201).json({...record,url:'/files/'+app+'/'+id});
@@ -44,10 +44,12 @@ export function createFileRouter(storage,registry,{administrative=false}={}){
  });
  r.delete('/:app/:id',async(q,s)=>{
   const {app,id}=q.params;if(!idPattern.test(id))return s.status(404).json({error:'NOT_FOUND'});
+  return serialize(app,async()=>{
   const rec=(await storage.get('_system','files_'+app,[id])).value;
   if(!rec||!await allowed(q,'write',rec.acl))return s.status(404).json({error:'NOT_FOUND'});
   await storage.mutate('_system','files_'+app,[id],'remove');
   s.json({success:true});
+  });
  });
  r.get('/:app/:id',async(q,s)=>{
   const {app,id}=q.params;if(!idPattern.test(id))return s.status(404).json({error:'NOT_FOUND'});
@@ -56,12 +58,13 @@ export function createFileRouter(storage,registry,{administrative=false}={}){
   if(!rec||!await allowed(q,'read',rec.acl))return s.status(404).json({error:'NOT_FOUND'});
   if(!hex.test(rec.hash))throw Error('INVALID_FILE');
   const original=path.join(storage.root,'blobs',app,'originals',rec.hash);
+  if(await realpath(path.dirname(original))!==path.dirname(original)||!(await lstat(original)).isFile())throw Error('UNSAFE_FILE');
   const {w,h}=q.query;
   if(w===undefined&&h===undefined){s.set('Content-Security-Policy',"default-src 'none'; sandbox");s.type(rec.type);if(rec.type==='application/octet-stream'||rec.type==='application/pdf')s.attachment(rec.name??id).type('application/octet-stream');return deliver(s,original);}
   const valid=v=>v===undefined||typeof v==='string'&&/^[1-9]\d{0,3}$/.test(v)&&Number(v)<=2048;
   if(!valid(w)||!valid(h)||!['image/png','image/jpeg','image/webp'].includes(rec.type))return s.status(400).json({error:'INVALID_RESIZE'});
   const dir=await directory(storage.root,'blobs',app,'variants'),key=rec.hash+'-v1-'+(w??'auto')+'x'+(h??'auto')+'.webp',target=path.join(dir,key);
-  try{await stat(target);s.set('X-Image-Cache','HIT');}catch(e){
+  try{if(!(await lstat(target)).isFile())throw Error('UNSAFE_FILE');s.set('X-Image-Cache','HIT');}catch(e){
    if(e.code!=='ENOENT')throw e;
    if(!pending.has(target)){if(pending.size>=2)return s.status(503).json({error:'STORAGE_BUSY'});
     const job=(async()=>{let sharp;try{sharp=(await import('sharp')).default;}catch{throw Error('IMAGE_ENGINE_UNAVAILABLE');}
@@ -73,6 +76,6 @@ export function createFileRouter(storage,registry,{administrative=false}={}){
   s.type('image/webp');await deliver(s,target);
   });
  });
- r.use((e,q,s,n)=>{if(s.headersSent)return n(e);s.status(e.status===413?413:e.message==='IMAGE_ENGINE_UNAVAILABLE'?503:500).json({error:e.status===413?'FILE_TOO_LARGE':e.message==='IMAGE_ENGINE_UNAVAILABLE'?e.message:'INTERNAL_ERROR'});});
+ r.use((e,q,s,n)=>{if(s.headersSent)return n(e);if(e.code==='ENOENT'||e.status===404)return s.status(404).json({error:'NOT_FOUND'});s.status(e.status===413?413:e.message==='IMAGE_ENGINE_UNAVAILABLE'?503:500).json({error:e.status===413?'FILE_TOO_LARGE':e.message==='IMAGE_ENGINE_UNAVAILABLE'?e.message:'INTERNAL_ERROR'});});
  return r;
 }

@@ -34,7 +34,7 @@ export class AppAuth {
  async update(app,id,body,actor){
   if(actor?.role!=='admin')throw Error('ACCESS_DENIED');
   const task=this.queue.catch(()=>{}).then(async()=>{
-   const users=await this.users(app),u=users[id];if(!u)throw Error('INVALID_ACCOUNT');
+   const users=await this.users(app),u=Object.hasOwn(users,id)?users[id]:null;if(!u)throw Error('INVALID_ACCOUNT');
    const role=body.role??u.role,permissions=body.permissions??u.permissions,scopes=normalizeScopes(body.scopes??u.scopes),disabled=body.disabled??u.disabled??false;
    if(typeof role!=='string'||! /^[a-zA-Z0-9_-]{1,64}$/.test(role)||!Array.isArray(permissions)||permissions.some(p=>!['read','write'].includes(p))||typeof disabled!=='boolean')throw Error('INVALID_ACCOUNT');
    if(u.role==='admin'&&!u.disabled&&(role!=='admin'||disabled)&&!Object.values(users).some(v=>v.id!==id&&v.role==='admin'&&!v.disabled))throw Error('ACCESS_DENIED');
@@ -44,7 +44,7 @@ export class AppAuth {
  async share(app,actor,{path,userId,enabled=true}){
   const [file,owner,...rest]=parsePath(path);
   if(file!=='private'||!owner||!rest.length||actor.role!=='admin'&&actor.id!==owner||typeof enabled!=='boolean')throw Error('ACCESS_DENIED');
-  const users=await this.users(app);if(!users[userId]||users[userId].disabled)throw Error('INVALID_ACCOUNT');
+  const users=await this.users(app);if(!Object.hasOwn(users,userId)||users[userId].disabled)throw Error('INVALID_ACCOUNT');
   const key=hash(JSON.stringify([path,userId]));
   await this.storage.mutate('_system','app_shares',[app,key],enabled?'set':'remove',{path,userId});
   return {success:true};
