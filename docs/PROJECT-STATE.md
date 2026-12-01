@@ -8,3 +8,5 @@ Backup offline completo ou por aplicação, verificação SHA256 e restauração
 SDK JavaScript nativo implementado: HTTP, WebSocket, fallback com requestId, reconexão e inscrições. Fila offline persistente, CORS, testes integrados e publicação pendentes. Próximo: validação real e correção de falhas.
 
 Auditoria inicial: CI Node 22 configurada em push/PR/manual; corrigido carregamento de sessão delegada no painel, limpeza de dados administrativos no logout e rejeição de DATA_DIR com symlink. Clone local bloqueado por DNS; resultado CI ainda não confirmado. Não publicar antes dos testes e revisão de limites, CORS, fila offline e escritor único.
+
+Auditoria 12.3: lock exclusivo em DATA_DIR para entrada CLI, provisionamento e backup offline. Lock residual após crash exige inspeção manual; não remover enquanto escritor ativo. CORS HTTP por origens explícitas; sem credenciais cookie cross-origin. WS origin policy e drenagem completa de operações pendentes antes de liberar lock ainda precisam revisão. Testes não confirmados.
