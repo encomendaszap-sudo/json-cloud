@@ -4,12 +4,13 @@
 - [ ] Executar testes e corrigir limitações de storage
 - [x] Cadastro e credenciais por aplicação escritos (testes pendentes)
 - [x] Permissões por caminho e serviço interno escritos (testes pendentes)
-- [ ] Autenticação administrativa
+- [x] Autenticação administrativa global escrita (testes pendentes)
+- [ ] Papéis administrativos por aplicação
 - [x] Contrato de operações, revisões e idempotência por arquivo escritos
 - [x] Histórico de caminhos e sync por snapshot escritos
 - [ ] Validar testes e política de retenção de recibos
 - [x] HTTP autenticado escrito (testes pendentes)
-- [ ] WebSocket autenticado e sincronização
+- [x] WebSocket autenticado e sincronização escritos (testes pendentes)
 - [ ] Console administrativo responsivo
 - [ ] SDK, auditoria e backups
 - [ ] Testes integrados e validação Hostinger
