@@ -16,6 +16,8 @@ function validate(v, depth=0){
   for(const [k,x] of Object.entries(v)){segment(k);validate(x,depth+1);}
 }
 const queues = new Map();
+const depths=new Map();
+let pending=0;
 export class JsonStorage {
   #queues = queues;
   constructor(root){if(!path.isAbsolute(root))throw new Error('ABSOLUTE_PATH_REQUIRED');this.root=path.resolve(root);}
@@ -87,6 +89,8 @@ export class JsonStorage {
     if(!['set','patch','remove','push'].includes(action))throw new Error('INVALID_ACTION');
     if(action!=='remove')validate(value);
     const target=await this.#file(appId,file);
+    if(pending>=256||(depths.get(target)??0)>=64)throw Error('STORAGE_BUSY');
+    pending++;depths.set(target,(depths.get(target)??0)+1);
     const previous=this.#queues.get(target)||Promise.resolve();
     const task=previous.catch(()=>{}).then(async()=>{
       const loaded=await this.#load(target);
@@ -141,6 +145,6 @@ export class JsonStorage {
       return finish(true,id);
     });
     this.#queues.set(target,task);
-    try{return await task;}finally{if(this.#queues.get(target)===task)this.#queues.delete(target);}
+    try{return await task;}finally{pending--;const count=depths.get(target)-1;if(count)depths.set(target,count);else depths.delete(target);if(this.#queues.get(target)===task)this.#queues.delete(target);}
   }
 }
