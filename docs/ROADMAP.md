@@ -2,7 +2,8 @@
 - [x] Bootstrap Express enviado
 - [x] Storage inicial e teste escritos
 - [ ] Executar testes e corrigir limitações de storage
-- [ ] Cadastro isolado e credenciais
+- [x] Cadastro e credenciais por aplicação escritos (testes pendentes)
+- [ ] Permissões por caminho e autenticação administrativa
 - [ ] Contrato de operações, revisões e idempotência durável
 - [ ] HTTP autenticado
 - [ ] WebSocket autenticado e sincronização
