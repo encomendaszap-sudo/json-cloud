@@ -21,7 +21,7 @@ export function createAdminRouter(auth,registry,service,monitor){
   req.adminSession=s;next();
  });
  const owner=(req,res,next)=>req.adminSession.role==='owner'?next():res.status(403).json({error:'ACCESS_DENIED'});
- r.use('/applications/:id',(req,res,next)=>{const s=req.adminSession;if(s.role==='owner'||(s.appIds.includes(req.params.id)&&(req.method==='GET'||s.role==='manager')))return next();res.status(403).json({error:'ACCESS_DENIED'});});
+ r.use('/applications/:id',(req,res,next)=>{const s=req.adminSession;if(s.role==='owner'||(s.appIds.includes(req.params.id)&&(['GET','HEAD'].includes(req.method)||s.role==='manager')))return next();res.status(403).json({error:'ACCESS_DENIED'});});
  r.get('/accounts',owner,async(_req,res)=>res.json(await auth.listAccounts()));
  r.post('/accounts',owner,async(req,res)=>{const {username,password,role,appIds}=req.body??{};if(!Array.isArray(appIds)||appIds.length>100)throw new Error('INVALID_ACCOUNT');for(const id of appIds)if(!await registry.get(id))throw new Error('INVALID_ACCOUNT');await auth.createAccount(username,password,role,appIds);res.status(201).json({success:true});});
  r.delete('/accounts/:username',owner,async(req,res)=>{await auth.disableAccount(req.params.username);res.json({success:true});});
