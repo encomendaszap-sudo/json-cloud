@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {JsonStorage} from '../src/storage/json-storage.js';
+test('isolated nested writes and concurrent mutations',async t=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'json-cloud-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const db=new JsonStorage(dir);
+ await Promise.all(Array.from({length:30},(_,i)=>db.mutate('app_a','items',[String(i)],'set',i)));
+ assert.equal(Object.keys((await db.get('app_a','items')).value).length,30);
+ assert.equal((await db.get('app_b','items')).exists,false);
+ await db.mutate('app_a','items',['0'],'remove');
+ assert.equal((await db.get('app_a','items',['0'])).exists,false);
+ await assert.rejects(db.mutate('app_a','items',['__proto__'],'set',1));
+ await assert.rejects(db.get('../escape','items'));
+ const {id}=await db.mutate('app_a','items',[],'push',{name:'test'});
+ assert.deepEqual((await new JsonStorage(dir).get('app_a','items',[id])).value,{name:'test'});
+});
