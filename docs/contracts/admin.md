@@ -4,3 +4,5 @@ Provisionamento offline com DATA_DIR e ADMIN_INITIAL_PASSWORD, executar node scr
 Explorador: GET /applications/:id/files, GET /applications/:id/data?path=..., POST /applications/:id/data com action set/remove, path, data, expectedRevision e requestId. Somente sessão global autenticada; CSRF em escrita; usa motor compartilhado. Importação/exportação local do conteúdo do editor, sem backup integral.
 
 Monitoramento e auditoria global: ver docs/contracts/monitor.md. A interface consulta métricas e registros por data UTC mediante atualização manual.
+
+Contas delegadas: owner cria manager/viewer com IDs explícitos, desativa contas e lista metadados. GET/POST /accounts e DELETE /accounts/:username exclusivos do owner. Manager acessa dados e credenciais das aplicações atribuídas; viewer somente GET. Sessões verificam desativação a cada requisição. Login aceita username, default owner. Alteração de papéis, recuperação de senha e auditoria individual ainda pendentes.
