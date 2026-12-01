@@ -31,12 +31,15 @@ export class ApplicationRegistry {
     if(!r.exists||r.value.appId!==appId)throw new Error('UNKNOWN_CREDENTIAL');
     await this.storage.mutate('_system','credentials',[id],'patch',{revoked:true});
   }
-  async authenticate(appId,token,permission,path){
+  async verifyCredential(appId,token){return !!await this.#credential(appId,token);}
+  async #credential(appId,token){
     if(typeof token!=='string'||!/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/.test(token))return false;
     if(!await this.get(appId))return false;
     const r=await this.storage.get('_system','credentials',[token.split('.')[0]]);
     if(!r.exists)return false;
     const c=r.value;
-    return c.appId===appId&&!c.revoked&&(!c.expiresAt||Date.parse(c.expiresAt)>Date.now())&&c.permissions.includes(permission)&&(path===undefined?(!c.scopes||c.scopes.includes('*')):allowsPath(c.scopes??['*'],path))&&timingSafeEqual(Buffer.from(c.digest,'hex'),Buffer.from(hash(token),'hex'));
+    return c.appId===appId&&!c.revoked&&(!c.expiresAt||Date.parse(c.expiresAt)>Date.now())&&typeof c.digest==='string'&&/^[a-f0-9]{64}$/.test(c.digest)&&timingSafeEqual(Buffer.from(c.digest,'hex'),Buffer.from(hash(token),'hex'))?c:null;
+  }
+  async authenticate(appId,token,permission,path){const c=await this.#credential(appId,token);return !!c&&c.permissions.includes(permission)&&(path===undefined?(!c.scopes||c.scopes.includes('*')):allowsPath(c.scopes??['*'],path));
   }
 }
