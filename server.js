@@ -29,6 +29,10 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const adminAuth=new AdminAuth(storage);
   app.locals.services={storage,registry,service,adminAuth};
   app.use('/admin/api',createAdminRouter(adminAuth,registry));
+  const ui=path.join(root,'src','administration','ui');
+  const security=(_req,res,next)=>{res.set({'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});next();};
+  app.get('/admin',security,(_req,res)=>res.sendFile(path.join(ui,'index.html')));
+  app.use('/admin/assets',security,express.static(ui,{index:false,cacheControl:false}));
   app.use('/api',createDataRouter(service));
   app.use((err,_req,res,_next)=>res.status(err.status===413?413:err.status===400?400:500).json({error:err.status===413?'BODY_TOO_LARGE':err.status===400?'INVALID_JSON':'INTERNAL_ERROR'}));
   app.use((_req,res)=>res.status(404).json({error:'NOT_FOUND'}));
