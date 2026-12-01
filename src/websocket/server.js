@@ -45,7 +45,9 @@ export function attachWebSocket(server,service){
       if(s.subs.size>=100&&!s.subs.has(m.path))throw new Error('INVALID_ACTION');
       const result=await service.execute({appId:s.appId,token:s.token,action:'get',path:m.path});
       s.subs.set(m.path,{path:m.path,revision:result.revision});
-      return send(ws,{requestId:m.requestId,success:true,result});
+      send(ws,{requestId:m.requestId,success:true,result});
+      await refresh(ws,s,s.subs.get(m.path));
+      return;
      }
      const result=await service.execute({...m,appId:s.appId,token:s.token});
      send(ws,{requestId:m.requestId,success:true,result});
