@@ -46,7 +46,18 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
 export async function createCloudServer(options){const app=await createApp(options);const server=createServer(app);const sockets=attachWebSocket(server,app.locals.services.service,{origins:parseOrigins(process.env.WS_ORIGINS??process.env.CORS_ORIGINS)});app.locals.services.monitor.connections=sockets.metrics;return {app,server,sockets};}
 export async function startServer() {
   const {app,server,sockets} = await createCloudServer();
-  const release=await acquireWriter(app.locals.services.storage.root);
+  // Allow the previous deployment to drain before acquiring exclusive storage.
+  let release;
+  const deadline=Date.now()+30000;
+  let warned=false;
+  while(!release){
+    try{release=await acquireWriter(app.locals.services.storage.root);}
+    catch(e){
+      if(e.message!=='WRITER_LOCKED'||Date.now()>=deadline)throw e;
+      if(!warned){console.info('JSON Cloud: waiting for previous writer to release storage');warned=true;}
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+  }
   server.once('error',async e=>{await release();console.error(e.code??'SERVER_ERROR');process.exit(1);});
   let stopping=false;
   const stop=()=>{if(stopping)return;stopping=true;const drained=sockets.drain();sockets.close();server.close(async()=>{try{await drained;await release();process.exit(0);}catch{process.exit(1);}});setTimeout(()=>process.exit(1),15000).unref();};
