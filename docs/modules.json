@@ -56,7 +56,8 @@
     },
     {
       "id": "audit",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/audit/manifest.json"
     },
     {
       "id": "backup",
