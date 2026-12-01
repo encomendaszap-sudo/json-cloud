@@ -2,10 +2,12 @@
   "id": "operations",
   "status": "implemented-unverified",
   "entrypoints": [
-    "src/operations/service.js"
+    "src/operations/service.js",
+    "src/operations/errors.js"
   ],
   "exports": [
-    "OperationService"
+    "OperationService",
+    "errorResponse"
   ],
   "dependencies": [
     "permissions",
