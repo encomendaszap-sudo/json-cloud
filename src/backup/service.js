@@ -2,8 +2,8 @@ import {mkdir,readdir,lstat,readFile,writeFile,realpath,rename,rm,mkdtemp} from 
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const validApp=s=>s==='_system'||/^app_[0-9a-f-]{36}$/.test(s);
-const validFile=s=>/^[A-Za-z0-9_-]{1,128}(?:\.state)?\.json$/.test(s);
+const validApp=s=>typeof s==='string'&&(s==='_system'||/^app_[0-9a-f-]{36}$/.test(s));
+const validFile=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,128}(?:\.state)?\.json$/.test(s);
 const limit=100*1024*1024;
 async function absent(p){try{await lstat(p);}catch(e){if(e.code==='ENOENT')return;throw e;}throw Error('DESTINATION_EXISTS');}
 export async function createBackup(root,appId=null){
@@ -26,18 +26,19 @@ export async function createBackup(root,appId=null){
    entries.push({appId:id,name,sha256:hash(data),data:data.toString('base64')});
   }
  }
- return {version:1,createdAt:new Date().toISOString(),scope:appId??'full',entries};
+ return {version:1,createdAt:new Date().toISOString(),scope:appId??'full',entries,manifestHash:hash(JSON.stringify(entries.map(({appId,name,sha256})=>[appId,name,sha256])))};
 }
 export function verifyBackup(backup){
  if(backup?.version!==1||!(backup.scope==='full'||(validApp(backup.scope)&&backup.scope!=='_system'))||!Array.isArray(backup.entries)||backup.entries.length>10000)throw Error('INVALID_BACKUP');
  const seen=new Set();let bytes=0;
  for(const e of backup.entries){
-  if(!validApp(e.appId)||!validFile(e.name)||(backup.scope!=='full'&&e.appId!==backup.scope)||typeof e.data!=='string'||e.data.length>14*1024*1024)throw Error('INVALID_BACKUP');
+  if(!e||!validApp(e.appId)||!validFile(e.name)||(backup.scope!=='full'&&e.appId!==backup.scope)||typeof e.data!=='string'||e.data.length>14*1024*1024)throw Error('INVALID_BACKUP');
   const key=e.appId+'/'+e.name;if(seen.has(key))throw Error('INVALID_BACKUP');seen.add(key);
   const b=Buffer.from(e.data,'base64');bytes+=b.length;
   if(bytes>limit||b.length>10*1024*1024||hash(b)!==e.sha256||b.toString('base64')!==e.data)throw Error('INVALID_BACKUP');
   JSON.parse(b.toString('utf8'));
  }
+ if(backup.manifestHash!==undefined&&backup.manifestHash!==hash(JSON.stringify(backup.entries.map(({appId,name,sha256})=>[appId,name,sha256]))))throw Error('INVALID_BACKUP');
  return {files:seen.size,bytes};
 }
 export async function restoreToNewRoot(backup,destination){
