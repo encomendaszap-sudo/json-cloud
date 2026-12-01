@@ -26,6 +26,7 @@ export class ApplicationRegistry {
     await this.storage.mutate('_system','credentials',[id],'set',{id,appId,permissions:[...new Set(permissions)],expiresAt,scopes,digest:hash(token),revoked:false,createdAt:new Date().toISOString()});
     return {id,token};
   }
+  async listCredentials(appId){if(!await this.get(appId))throw new Error('UNKNOWN_APPLICATION');const r=await this.storage.get('_system','credentials');return Object.values(r.value??{}).filter(c=>c.appId===appId).map(({digest,...metadata})=>metadata);}
   async revoke(appId,id){
     const r=await this.storage.get('_system','credentials',[id]);
     if(!r.exists||r.value.appId!==appId)throw new Error('UNKNOWN_CREDENTIAL');
