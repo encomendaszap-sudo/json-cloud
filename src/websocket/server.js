@@ -1,10 +1,12 @@
 import {WebSocketServer,WebSocket} from 'ws';
 import {errorResponse} from '../operations/errors.js';
-export function attachWebSocket(server,service){
- const wss=new WebSocketServer({server,path:'/ws',maxPayload:1024*1024,perMessageDeflate:false});
+export function attachWebSocket(server,service,{origins=new Set()}={}){
+ let draining=false;
+ const tasks=new Set();
+ const wss=new WebSocketServer({server,path:'/ws',maxPayload:1024*1024,perMessageDeflate:false,verifyClient:({origin})=>!draining&&(!origin||origins.has(origin))});
  const sessions=new Map();
  wss.metrics=()=>({active:sessions.size,authenticated:[...sessions.values()].filter(s=>s.token).length,subscriptions:[...sessions.values()].reduce((n,s)=>n+s.subs.size,0)});
- const send=(ws,data)=>{if(ws.readyState!==WebSocket.OPEN)return;if(ws.bufferedAmount>2*1024*1024){ws.close(1013,'Backpressure');return;}ws.send(JSON.stringify(data));};
+ const send=(ws,data)=>{if(ws.readyState!==WebSocket.OPEN)return;if(ws.bufferedAmount+Buffer.byteLength(JSON.stringify(data))>12*1024*1024){ws.close(1013,'Backpressure');return;}ws.send(JSON.stringify(data));};
  const refresh=async(ws,s,sub)=>{
   try{
    const result=await service.execute({appId:s.appId,token:s.token,action:'sync',path:sub.path,since:sub.revision});
@@ -13,7 +15,7 @@ export function attachWebSocket(server,service){
    if(result.mode==='snapshot')send(ws,{type:'change',path:sub.path,...result});
   }catch(e){s.subs.delete(sub.path);send(ws,{type:'subscription_error',path:sub.path,error:errorResponse(e).error});}
  };
- const enqueue=(ws,s,fn)=>{if(s.pending>=64){ws.close(1013,'Queue limit');return;}s.pending++;s.queue=s.queue.then(async()=>{if(ws.readyState===WebSocket.OPEN)await fn();}).catch(()=>ws.close(1011)).finally(()=>s.pending--);};
+ const enqueue=(ws,s,fn)=>{if(draining)return;if(s.pending>=64){ws.close(1013,'Queue limit');return;}s.pending++;s.queue=s.queue.then(async()=>{if(ws.readyState===WebSocket.OPEN)await fn();}).catch(()=>ws.close(1011)).finally(()=>s.pending--);const task=s.queue;tasks.add(task);task.then(()=>tasks.delete(task),()=>tasks.delete(task));};
  const unsubscribe=service.onChange(event=>{
   for(const [ws,s] of sessions)if(s.appId===event.appId&&[...s.subs.values()].some(sub=>sub.path.split('/')[0]===event.file))enqueue(ws,s,async()=>{for(const sub of s.subs.values())if(sub.path.split('/')[0]===event.file)await refresh(ws,s,sub);});
  });
@@ -57,6 +59,7 @@ export function attachWebSocket(server,service){
  });
  const timer=setInterval(()=>{for(const [ws,s] of sessions){if(!s.alive){ws.terminate();continue;}s.alive=false;s.count=0;ws.ping();enqueue(ws,s,async()=>{if(s.token&&!await service.registry.verifyCredential(s.appId,s.token))ws.close(1008,'Credential revoked');});}},30000);
  timer.unref();
+ wss.drain=async()=>{draining=true;clearInterval(timer);unsubscribe();for(const ws of wss.clients)ws.close(1001,'Server shutdown');await Promise.allSettled([...tasks]);};
  wss.on('close',()=>{clearInterval(timer);unsubscribe();});
  return wss;
 }
