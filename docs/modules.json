@@ -61,7 +61,8 @@
     },
     {
       "id": "backup",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/backup/manifest.json"
     }
   ]
 }
