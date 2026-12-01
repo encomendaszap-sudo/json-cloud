@@ -37,7 +37,8 @@
     },
     {
       "id": "websocket",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/websocket/manifest.json"
     },
     {
       "id": "synchronization",
@@ -46,7 +47,8 @@
     },
     {
       "id": "administration",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/administration/manifest.json"
     },
     {
       "id": "sdk",
