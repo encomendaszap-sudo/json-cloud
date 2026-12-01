@@ -1,4 +1,5 @@
 import express from 'express';
+import {createFileRouter} from './src/files/router.js';
 import {AppAuth} from './src/authentication/service.js';
 import {createAuthRouter} from './src/authentication/router.js';
 import {acquireWriter} from './src/storage/writer-lock.js';
@@ -28,7 +29,9 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   await access(dir, 6);
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({limit:'1mb',strict:false}));
+  // Binary uploads must bypass the JSON parser; mount after registry initialization.
+  app.use((req,res,next)=>req.path.startsWith('/files/')?next():express.json({limit:'1mb',strict:false})(req,res,next));
+  
   app.get('/health', (_req,res)=>res.json({status:'ok',service:'json-cloud'}));
   app.get('/', (_req,res)=>res.json({name:'JSON Cloud',version:'0.1.0'}));
   const storage=new JsonStorage(dir);
@@ -43,6 +46,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const security=(_req,res,next)=>{res.set({'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});next();};
   app.get('/admin',security,(_req,res)=>res.sendFile(path.join(ui,'index.html')));
   app.use('/admin/assets',security,express.static(ui,{index:false,cacheControl:false}));
+  app.use('/files',cors(parseOrigins(process.env.CORS_ORIGINS)),createFileRouter(storage,registry));
   app.use('/api/auth',cors(parseOrigins(process.env.CORS_ORIGINS)),createAuthRouter(registry.appAuth));
   app.use('/api',cors(parseOrigins(process.env.CORS_ORIGINS)),createDataRouter(service));
   app.use((err,_req,res,_next)=>res.status(err.status===413?413:err.status===400?400:500).json({error:err.status===413?'BODY_TOO_LARGE':err.status===400?'INVALID_JSON':'INTERNAL_ERROR'}));
