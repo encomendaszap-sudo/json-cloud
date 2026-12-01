@@ -18,3 +18,6 @@ Auditoria 12.4: política Origin WS explícita, drenagem de tarefas WS inclusive
 12.6: limites de fila de mutações e verificação adicional de manifesto de backup, compatível com arquivos antigos. Sem benchmark ou testes confirmados; limite de recibos permanece para evitar duplicação. Próximo: validação integrada e revisão Hostinger.
 
 12.7: test/integration.test.js cobre HTTP -> WS com mesmo recibo, SDK e outbox. Consulta de workflow por commit retornou lista vazia (conector filtra PR); não comprova execução nem aprovação. Publicação bloqueada até npm test e validação de proxy/volume.
+
+## Validação confirmada — 2026-12-01
+CI #42, run 46629128034, Node 22.23.5: 17 testes aprovados, 0 falhas, 0 vulnerabilidades reportadas pelo npm audit. Aviso de runtime Node 20 das actions v4, não da aplicação. PR #1 integrado à main no commit 04f2f41c81d9fc66f64e544d4d1d2b299c51bad1. Esta evidência substitui as notas anteriores de testes não executados para a versão validada. Hostinger, preflight real e carga ainda não validados. Não houve deploy.
