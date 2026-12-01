@@ -28,7 +28,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const service=new OperationService(storage,registry);
   const adminAuth=new AdminAuth(storage);
   app.locals.services={storage,registry,service,adminAuth};
-  app.use('/admin/api',createAdminRouter(adminAuth,registry));
+  app.use('/admin/api',createAdminRouter(adminAuth,registry,service));
   const ui=path.join(root,'src','administration','ui');
   const security=(_req,res,next)=>{res.set({'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});next();};
   app.get('/admin',security,(_req,res)=>res.sendFile(path.join(ui,'index.html')));
