@@ -1,0 +1,28 @@
+{
+  "id": "sdk",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/sdk/index.js"
+  ],
+  "exports": [
+    "JsonCloud",
+    "JsonCloudError"
+  ],
+  "dependencies": [
+    "native fetch",
+    "native WebSocket",
+    "Web Crypto"
+  ],
+  "invariants": [
+    "same request ID on HTTP fallback",
+    "no tokens in URLs",
+    "HTTPS except loopback",
+    "explicit revision conflicts"
+  ],
+  "tests": [
+    "test/sdk.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/sdk.md"
+  ]
+}
