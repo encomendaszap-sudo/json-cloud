@@ -1,0 +1,2 @@
+# Operations v1 (internal)
+execute({appId,token,action,path,data}) supports get/set/patch/push/remove. Paths are slash-separated validated segments. Scope '*' grants all paths; other scopes grant exact path and descendants only. Ancestor reads/writes denied. Existing credentials without scopes retain previous full-app access. requestId/expectedRevision on writes rejected until durable implementation. Do not expose mutation transport yet. Errors are internal codes; transport must map to safe responses.
