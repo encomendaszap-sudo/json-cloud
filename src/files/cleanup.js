@@ -5,7 +5,10 @@ import {acquireWriter} from '../storage/writer-lock.js';
 export async function cleanupProject(root,app,{apply=false}={}){
  if(!/^app_[0-9a-f-]{36}$/.test(app)||!path.isAbsolute(root)||await realpath(root)!==root)throw Error('INVALID_APPLICATION');
  const release=await acquireWriter(root);
- try{
+ try{return await sweepProject(root,app,{apply});}finally{await release();}
+}
+export async function sweepProject(root,app,{apply=false}={}){
+ if(!/^app_[0-9a-f-]{36}$/.test(app)||!path.isAbsolute(root)||await realpath(root)!==root)throw Error('INVALID_APPLICATION');
   const storage=new JsonStorage(root);
   if(!(await storage.get('_system','applications',[app])).exists)throw Error('UNKNOWN_APPLICATION');
   const records=(await storage.get('_system','files_'+app)).value??{};
@@ -24,5 +27,4 @@ export async function cleanupProject(root,app,{apply=false}={}){
    }
   }
   return {app,apply,files:removed,bytes};
- }finally{await release();}
 }

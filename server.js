@@ -1,4 +1,5 @@
 import express from 'express';
+import {startFileMaintenance} from './src/files/maintenance.js';
 import {createFileRouter} from './src/files/router.js';
 import {AppAuth} from './src/authentication/service.js';
 import {createAuthRouter} from './src/authentication/router.js';
@@ -56,7 +57,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
 }
 export async function createCloudServer(options){const app=await createApp(options);const server=createServer(app);const sockets=attachWebSocket(server,app.locals.services.service,{origins:parseOrigins(process.env.WS_ORIGINS??process.env.CORS_ORIGINS)});app.locals.services.monitor.connections=sockets.metrics;return {app,server,sockets};}
 export async function startServer() {
-  let endpoint,leader,sockets,release,stopping=false;
+  let endpoint,leader,sockets,release,stopMaintenance,stopping=false;
   const unavailable=res=>{if(!res.headersSent){res.writeHead(503,{'Content-Type':'application/json','Retry-After':'2','Cache-Control':'no-store'});res.end(JSON.stringify({error:'WRITER_PENDING'}));}else res.destroy();};
   const server=createServer((req,res)=>{
     if(stopping||!endpoint)return unavailable(res);
@@ -91,8 +92,8 @@ export async function startServer() {
     server.close();
     setTimeout(()=>process.exit(1),15000).unref();
     if(!leader)return process.exit(0);
-    const drained=sockets?.drain();sockets?.close();
-    leader.close(async()=>{try{await drained;await unlink(endpoint).catch(()=>{});await release?.();process.exit(0);}catch{process.exit(1);}});
+    const maintenance=stopMaintenance?.();const drained=sockets?.drain();sockets?.close();
+    leader.close(async()=>{try{await drained;await maintenance;await unlink(endpoint).catch(()=>{});await release?.();process.exit(0);}catch{process.exit(1);}});
   };
   process.once('SIGTERM',stop);process.once('SIGINT',stop);
   server.once('listening',()=>console.info('JSON Cloud HTTP server listening',JSON.stringify(server.address())));
@@ -119,6 +120,7 @@ export async function startServer() {
     // Bypass the hosting listener shim for the private IPC server.
     const {Server:NetServer}=await import('node:net');
     await new Promise((resolve,reject)=>{leader.once('error',reject);NetServer.prototype.listen.call(leader,{path:endpoint},resolve);});
+    if(process.env.FILE_AUTO_CLEANUP!=='false')stopMaintenance=startFileMaintenance(app.locals.services.storage,app.locals.services.registry);
     console.info('JSON Cloud: elected writer ready; HTTP and WebSocket forwarding active');
   }catch(e){await release();throw e;}
 }

@@ -7,12 +7,12 @@ const hex=/^[a-f0-9]{64}$/;
 const idPattern=/^[a-f0-9-]{36}$/;
 const pending=new Map();
 let active=0;
-const queues=new Map();
-async function serialize(app,fn){const previous=queues.get(app)??Promise.resolve();const job=previous.catch(()=>{}).then(fn);queues.set(app,job);try{return await job;}finally{if(queues.get(app)===job)queues.delete(app);}}
+import {serialize} from './coordination.js';
 const quota=Number(process.env.FILE_PROJECT_QUOTA_BYTES??536870912);
 if(!Number.isSafeInteger(quota)||quota<10485760)throw Error('INVALID_FILE_PROJECT_QUOTA');
 async function directory(root,...parts){const dir=path.join(root,...parts);await mkdir(dir,{recursive:true,mode:0o700});if(await realpath(dir)!==dir)throw Error('UNSAFE_DIRECTORY');return dir;}
 async function atomic(target,bytes){const temp=target+'.'+randomUUID()+'.tmp';try{await writeFile(temp,bytes,{flag:'wx',mode:0o600});await rename(temp,target);}finally{await unlink(temp).catch(()=>{});}}
+function deliver(res,file){return new Promise((resolve,reject)=>{const done=()=>resolve();res.once('close',done);res.sendFile(file,e=>{res.off('close',done);if(e)reject(e);else resolve();});});}
 function mime(b){if(b.length>=5&&b.toString('ascii',0,5)==='%PDF-')return 'application/pdf';if(b.length>=12&&b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WAVE')return 'audio/wav';if(b.length>=3&&b.toString('ascii',0,3)==='ID3')return 'audio/mpeg';if(b.length>=12&&b.toString('ascii',4,8)==='ftyp')return 'video/mp4';if(b.length>=8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return 'image/png';if(b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255)return 'image/jpeg';if(b.length>=12&&b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')return 'image/webp';return 'application/octet-stream';}
 export function createFileRouter(storage,registry,{administrative=false}={}){
  const r=express.Router();
@@ -51,12 +51,13 @@ export function createFileRouter(storage,registry,{administrative=false}={}){
  });
  r.get('/:app/:id',async(q,s)=>{
   const {app,id}=q.params;if(!idPattern.test(id))return s.status(404).json({error:'NOT_FOUND'});
+  return serialize(app,async()=>{
   const rec=(await storage.get('_system','files_'+app,[id])).value;
   if(!rec||!await allowed(q,'read',rec.acl))return s.status(404).json({error:'NOT_FOUND'});
   if(!hex.test(rec.hash))throw Error('INVALID_FILE');
   const original=path.join(storage.root,'blobs',app,'originals',rec.hash);
   const {w,h}=q.query;
-  if(w===undefined&&h===undefined){s.set('Content-Security-Policy',"default-src 'none'; sandbox");s.type(rec.type);if(rec.type==='application/octet-stream'||rec.type==='application/pdf')s.attachment(rec.name??id).type('application/octet-stream');return s.sendFile(original);}
+  if(w===undefined&&h===undefined){s.set('Content-Security-Policy',"default-src 'none'; sandbox");s.type(rec.type);if(rec.type==='application/octet-stream'||rec.type==='application/pdf')s.attachment(rec.name??id).type('application/octet-stream');return deliver(s,original);}
   const valid=v=>v===undefined||typeof v==='string'&&/^[1-9]\d{0,3}$/.test(v)&&Number(v)<=2048;
   if(!valid(w)||!valid(h)||!['image/png','image/jpeg','image/webp'].includes(rec.type))return s.status(400).json({error:'INVALID_RESIZE'});
   const dir=await directory(storage.root,'blobs',app,'variants'),key=rec.hash+'-v1-'+(w??'auto')+'x'+(h??'auto')+'.webp',target=path.join(dir,key);
@@ -69,7 +70,8 @@ export function createFileRouter(storage,registry,{administrative=false}={}){
    }
    await pending.get(target);s.set('X-Image-Cache','MISS');
   }
-  s.type('image/webp').sendFile(target);
+  s.type('image/webp');await deliver(s,target);
+  });
  });
  r.use((e,q,s,n)=>{if(s.headersSent)return n(e);s.status(e.status===413?413:e.message==='IMAGE_ENGINE_UNAVAILABLE'?503:500).json({error:e.status===413?'FILE_TOO_LARGE':e.message==='IMAGE_ENGINE_UNAVAILABLE'?e.message:'INTERNAL_ERROR'});});
  return r;
