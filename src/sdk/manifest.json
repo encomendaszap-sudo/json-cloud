@@ -2,11 +2,14 @@
   "id": "sdk",
   "status": "implemented-unverified",
   "entrypoints": [
-    "src/sdk/index.js"
+    "src/sdk/index.js",
+    "src/sdk/offline.js"
   ],
   "exports": [
     "JsonCloud",
-    "JsonCloudError"
+    "JsonCloudError",
+    "OfflineQueue",
+    "BrowserQueueStore"
   ],
   "dependencies": [
     "native fetch",
@@ -20,7 +23,8 @@
     "explicit revision conflicts"
   ],
   "tests": [
-    "test/sdk.test.js"
+    "test/sdk.test.js",
+    "test/offline.test.js"
   ],
   "contracts": [
     "docs/contracts/sdk.md"
