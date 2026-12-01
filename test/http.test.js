@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {once} from 'node:events';
+import {createApp} from '../server.js';
+import {JsonStorage} from '../src/storage/json-storage.js';
+import {ApplicationRegistry} from '../src/applications/registry.js';
+test('HTTP authenticated mutation and replay',async t=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'json-cloud-'));
+ const registry=new ApplicationRegistry(new JsonStorage(dir));
+ const a=await registry.create('A');
+ const {token}=await registry.issue(a.id,{permissions:['read','write']});
+ const app=await createApp({dataDir:dir});
+ const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(async()=>{await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});});
+ const url='http://127.0.0.1:'+server.address().port+'/api/'+a.id+'/items';
+ assert.equal((await fetch(url)).status,401);
+ const opts={method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Idempotency-Key':'r1'},body:JSON.stringify({name:'A'})};
+ const first=await fetch(url,opts);assert.equal(first.status,201);
+ assert.deepEqual(await (await fetch(url,opts)).json(),await first.json());
+ const result=await (await fetch(url,{headers:{Authorization:'Bearer '+token}})).json();
+ assert.equal(Object.keys(result.value).length,1);
+});
