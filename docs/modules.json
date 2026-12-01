@@ -13,7 +13,8 @@
     },
     {
       "id": "applications",
-      "status": "planned"
+      "status": "implemented-unverified",
+      "manifest": "src/applications/manifest.json"
     },
     {
       "id": "authentication",
