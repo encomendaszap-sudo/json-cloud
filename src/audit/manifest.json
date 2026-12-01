@@ -1,0 +1,24 @@
+{
+  "id": "audit",
+  "status": "implemented-unverified",
+  "entrypoints": [
+    "src/audit/monitor.js"
+  ],
+  "exports": [
+    "Monitor"
+  ],
+  "dependencies": [
+    "storage"
+  ],
+  "invariants": [
+    "no tokens or payloads",
+    "global admin access only",
+    "daily audit files"
+  ],
+  "tests": [
+    "test/monitor.test.js"
+  ],
+  "contracts": [
+    "docs/contracts/monitor.md"
+  ]
+}
