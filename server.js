@@ -31,7 +31,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Binary uploads must bypass the JSON parser; mount after registry initialization.
-  app.use((req,res,next)=>(req.path.startsWith('/files/')||req.path.startsWith('/admin/api/binary/'))?next():express.json({limit:'1mb',strict:false})(req,res,next));
+  app.use((req,res,next)=>(req.path.toLowerCase().startsWith('/files/')||req.path.toLowerCase().startsWith('/admin/api/binary/'))?next():express.json({limit:'1mb',strict:false})(req,res,next));
   
   app.get('/health', (_req,res)=>res.json({status:'ok',service:'json-cloud'}));
   app.get('/', (_req,res)=>res.json({name:'JSON Cloud',version:'0.1.0'}));
@@ -48,7 +48,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   app.get('/admin',security,(_req,res)=>res.sendFile(path.join(ui,'index.html')));
   app.use('/admin/assets',security,express.static(ui,{index:false,cacheControl:false}));
   app.get('/sdk/client.js',cors(parseOrigins(process.env.CORS_ORIGINS)),(_req,res)=>res.type('application/javascript').sendFile(path.join(root,'src','sdk','client.js')));
-  app.get('/sdk/files.js',cors(parseOrigins(process.env.CORS_ORIGINS)),(_req,res)=>res.type('application/javascript').sendFile(path.join(root,'src','files','sdk.js')));
+  app.get(['/sdk/files.js','/files/sdk.js'],cors(parseOrigins(process.env.CORS_ORIGINS)),(_req,res)=>res.type('application/javascript').sendFile(path.join(root,'src','files','sdk.js')));
   app.use('/files',cors(parseOrigins(process.env.CORS_ORIGINS)),createFileRouter(storage,registry));
   app.use('/api/auth',cors(parseOrigins(process.env.CORS_ORIGINS)),createAuthRouter(registry.appAuth));
   app.use('/api',cors(parseOrigins(process.env.CORS_ORIGINS)),createDataRouter(service));

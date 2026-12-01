@@ -1,4 +1,4 @@
-import {createFileClient} from './files.js';
+import {createFileClient} from '../files/sdk.js';
 export function createClient({baseUrl,appId,token,fetcher=globalThis.fetch}){
  if(!/^app_[a-f0-9-]{36}$/.test(appId))throw Error('INVALID_APPLICATION');
  const base=new URL(baseUrl);if(!['http:','https:'].includes(base.protocol))throw Error('INVALID_URL');

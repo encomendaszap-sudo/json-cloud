@@ -44,7 +44,7 @@ export function verifyBackup(backup){
   const key=e.appId+'/'+e.name;if(seen.has(key))throw Error('INVALID_BACKUP');seen.add(key);
   const b=Buffer.from(e.data,'base64');bytes+=b.length;
   if(bytes>limit||b.length>10*1024*1024||hash(b)!==e.sha256||b.toString('base64')!==e.data)throw Error('INVALID_BACKUP');
-  if(!e.name.startsWith('blob-')){const value=JSON.parse(b.toString('utf8'));if(backup.scope!=='full'&&e.appId==='_system'){if(!value||typeof value!=='object'||Array.isArray(value))throw Error('INVALID_BACKUP');if(['applications.json','app_users.json','app_shares.json'].includes(e.name)&&Object.keys(value).some(k=>k!==backup.scope))throw Error('INVALID_BACKUP');if(e.name==='credentials.json'&&Object.values(value).some(v=>v?.appId!==backup.scope))throw Error('INVALID_BACKUP');}}
+  if(!/^blob-[a-f0-9]{64}$/.test(e.name)){const value=JSON.parse(b.toString('utf8'));if(backup.scope!=='full'&&e.appId==='_system'){if(!value||typeof value!=='object'||Array.isArray(value))throw Error('INVALID_BACKUP');if(['applications.json','app_users.json','app_shares.json'].includes(e.name)&&Object.keys(value).some(k=>k!==backup.scope))throw Error('INVALID_BACKUP');if(e.name==='credentials.json'&&Object.values(value).some(v=>v?.appId!==backup.scope))throw Error('INVALID_BACKUP');}}
  }
  if(backup.manifestHash!==undefined&&backup.manifestHash!==hash(JSON.stringify(backup.entries.map(({appId,name,sha256})=>[appId,name,sha256]))))throw Error('INVALID_BACKUP');
  return {files:seen.size,bytes};
@@ -58,10 +58,10 @@ export async function restoreToNewRoot(backup,destination){
  const staging=await mkdtemp(path.join(parent,'.json-cloud-restore-'));
  try{
   await mkdir(path.join(staging,'applications'),{mode:0o700});
-  for(const e of backup.entries){const binary=e.name.startsWith('blob-');const dir=binary?path.join(staging,'blobs',e.appId,'originals'):path.join(staging,'applications',e.appId);await mkdir(dir,{recursive:true,mode:0o700});await writeFile(path.join(dir,binary?e.name.slice(5):e.name),Buffer.from(e.data,'base64'),{flag:'wx',mode:0o600});}
+  for(const e of backup.entries){const binary=/^blob-[a-f0-9]{64}$/.test(e.name);const dir=binary?path.join(staging,'blobs',e.appId,'originals'):path.join(staging,'applications',e.appId);await mkdir(dir,{recursive:true,mode:0o700});await writeFile(path.join(dir,binary?e.name.slice(5):e.name),Buffer.from(e.data,'base64'),{flag:'wx',mode:0o600});}
   // Reserve the destination exclusively; never replace an existing data directory.
   await mkdir(destination,{mode:0o700});
   await rename(path.join(staging,'applications'),path.join(destination,'applications'));
-  if(backup.entries.some(e=>e.name.startsWith('blob-')))await rename(path.join(staging,'blobs'),path.join(destination,'blobs'));
+  if(backup.entries.some(e=>/^blob-[a-f0-9]{64}$/.test(e.name)))await rename(path.join(staging,'blobs'),path.join(destination,'blobs'));
  }finally{await rm(staging,{recursive:true,force:true});}
 }
