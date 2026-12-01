@@ -8,7 +8,7 @@ import {JsonStorage} from './src/storage/json-storage.js';
 import {ApplicationRegistry} from './src/applications/registry.js';
 import {OperationService} from './src/operations/service.js';
 import {createDataRouter} from './src/http/router.js';
-import { mkdir, access } from 'node:fs/promises';
+import { mkdir, access, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +18,7 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const relative = path.relative(root, dir);
   if (!relative || (!relative.startsWith('..'+path.sep) && relative !== '..' && !path.isAbsolute(relative))) throw new Error('DATA_DIR must be outside application directory');
   await mkdir(dir, { recursive: true, mode: 0o700 });
+  if(await realpath(dir)!==dir)throw new Error('DATA_DIR must not traverse symlinks');
   await access(dir, 6);
   const app = express();
   app.disable('x-powered-by');
