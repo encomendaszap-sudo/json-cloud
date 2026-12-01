@@ -1,4 +1,6 @@
 import express from 'express';
+import {acquireWriter} from './src/storage/writer-lock.js';
+import {cors,parseOrigins} from './src/http/cors.js';
 import {Monitor} from './src/audit/monitor.js';
 import {AdminAuth} from './src/administration/auth.js';
 import {createAdminRouter} from './src/administration/router.js';
@@ -36,13 +38,18 @@ export async function createApp({ dataDir = process.env.DATA_DIR } = {}) {
   const security=(_req,res,next)=>{res.set({'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});next();};
   app.get('/admin',security,(_req,res)=>res.sendFile(path.join(ui,'index.html')));
   app.use('/admin/assets',security,express.static(ui,{index:false,cacheControl:false}));
-  app.use('/api',createDataRouter(service));
+  app.use('/api',cors(parseOrigins(process.env.CORS_ORIGINS)),createDataRouter(service));
   app.use((err,_req,res,_next)=>res.status(err.status===413?413:err.status===400?400:500).json({error:err.status===413?'BODY_TOO_LARGE':err.status===400?'INVALID_JSON':'INTERNAL_ERROR'}));
   app.use((_req,res)=>res.status(404).json({error:'NOT_FOUND'}));
   return app;
 }
 export async function createCloudServer(options){const app=await createApp(options);const server=createServer(app);const sockets=attachWebSocket(server,app.locals.services.service);app.locals.services.monitor.connections=sockets.metrics;return {app,server,sockets};}
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const {server} = await createCloudServer();
+  const {app,server,sockets} = await createCloudServer();
+  const release=await acquireWriter(app.locals.services.storage.root);
+  server.once('error',async e=>{await release();console.error(e.code??'SERVER_ERROR');process.exit(1);});
+  let stopping=false;
+  const stop=()=>{if(stopping)return;stopping=true;for(const ws of sockets.clients)ws.close(1001);sockets.close();server.close(async()=>{await release();process.exit(0);});setTimeout(()=>process.exit(1),15000).unref();};
+  process.once('SIGTERM',stop);process.once('SIGINT',stop);
   server.listen(Number(process.env.PORT || 3000), '0.0.0.0');
 }
